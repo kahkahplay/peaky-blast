@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' capacitor: https:; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https: capacitor: http://localhost data: blob:; media-src 'self' data: blob:">
+  <title>Peaky Blast</title>
+  <meta name="theme-color" content="#101826">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Peaky Blast">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="application-name" content="Peaky Blast">
+  <link rel="apple-touch-icon" sizes="180x180" href="img/pwa/apple-touch-icon-180.png">
+  <link rel="icon" type="image/png" href="img/identidad/icono_app_1024.png">
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <!-- Peaky Blast 0.2.2 · kk digital studio · arte de Camachin -->
+  <div id="app">
+    <div id="aviso-actualizacion" class="aviso-actualizacion" hidden></div>
+    <main id="pantalla"></main>
+    <div id="capa" hidden></div>
+    <div id="toast" hidden></div>
+  </div>
+  <script src="js/version.js"></script>
+  <script src="js/kk/kk-pwa.js" data-nombre="Peaky Blast"></script>
+  <script src="js/kk/kk-nativo.js"></script>
+  <script src="js/kk/kk-db.js"></script>
+  <script src="js/kk/kk-actualizador.js"></script>
+  <script src="js/kk/kk-azar.js"></script>
+  <script src="js/kk/kk-audio-fondo.js"></script>
+  <script src="js/kk/kk-mapa-zigzag.js"></script>
+  <script src="js/kk/kk-mapa-mundos.js"></script>
+  <script src="js/arte.js"></script>
+  <script src="js/arte-fase2.js"></script>
+  <script src="js/arte-fase3.js"></script>
+  <script src="js/logica/tablero.js"></script>
+  <script src="js/logica/juego.js"></script>
+  <script src="js/sonido.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
