@@ -239,3 +239,65 @@ html.arte-reliquias3 .mundo-3 .pieza.esp img { transform: none; }
 .sticker.bloqueado .sticker-img img { filter: brightness(0) opacity(.55); }
 .sticker.bloqueado .candado { top: 50%; }
 .menu-inicio .btn { padding: 9px 18px; }
+
+/* ---------- 0.2.5: hielo, cadenas, arena, huesos, árbol de Peaky ---------- */
+.pieza .capa { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.pieza .capa.rompe { animation: cadena-rompe .45s ease-out forwards; filter: drop-shadow(0 0 4px #ffd27a); }
+@keyframes cadena-rompe { 0% { transform: scale(1); opacity: 1; } 40% { transform: scale(1.25) rotate(-8deg); opacity: 1; } 100% { transform: scale(1.4) rotate(10deg); opacity: 0; } }
+html:not(.arte-hielo) .pieza.helado::after { content: ''; position: absolute; inset: 6%; border-radius: 18%; background: rgba(190, 230, 255, .45); border: 2px solid rgba(235, 250, 255, .9); }
+html:not(.arte-hielo) .pieza.helado.agrietado::after { background: rgba(190, 230, 255, .28); border-style: dashed; }
+html:not(.arte-hielo) .pieza.encadenado::after { content: '⛓'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 160%; }
+.ico-hueso { width: 1.15em; height: 1.15em; vertical-align: -.2em; object-fit: contain; }
+.estrellas-nivel i, .marca-modo i, .puntos-estrellas i, .estrellas-grandes i { display: inline-block; width: 1.1em; height: 1.1em; background: url("../img/fase4/hueso_vacio.png") center / contain no-repeat; font-style: normal; }
+.estrellas-nivel i.si, .marca-modo i.si, .puntos-estrellas i.si, .estrellas-grandes i.si { background-image: url("../img/fase4/hueso.png"); }
+.estrellas-grandes i { width: 2.6em; height: 2.6em; }
+.proximos { display: flex; gap: 2px; justify-content: center; width: 100%; grid-column: 1 / -1; }
+.proximos .ico-cubo { width: 9%; max-width: 30px; opacity: .85; }
+.pieza.brilla { animation: brillo 1.2s ease-in-out infinite; }
+@keyframes brillo { 50% { filter: brightness(1.45) drop-shadow(0 0 6px #fff6a8); } }
+.pieza.pista { outline: 3px solid #ffd54a; outline-offset: -3px; border-radius: 18%; animation: brillo .8s ease-in-out infinite; }
+.pantalla-arbol { background: linear-gradient(rgba(10, 16, 28, .55), rgba(10, 16, 28, .85)), var(--fondo-arbol, none) center / cover; }
+.saldo-huesos { font-size: 1.15rem; font-weight: 700; color: #ffe9b0; }
+.ramas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.rama { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 4px; }
+.rama h3 { margin: 0; font-size: 1rem; }
+.rama-olfato h3 { color: #9be37e; } .rama-fuerza h3 { color: #ff8a73; } .rama-corazon h3 { color: #ff9fd0; }
+.casilla { position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; border-radius: 12px; border: 2px solid rgba(255, 255, 255, .15); background: rgba(0, 0, 0, .35); color: inherit; font: inherit; }
+.casilla .pot-ico img, .arbol-ico img { width: 48px; height: 48px; object-fit: contain; }
+.casilla small { font-size: .72rem; line-height: 1.1; text-align: center; }
+.casilla-precio { font-weight: 700; color: #ffe9b0; font-size: .8rem; }
+.casilla.aprendida { border-color: #ffd54a; background: rgba(255, 213, 74, .15); }
+.casilla.bloqueada, .casilla.faltan { opacity: .55; }
+.casilla.bloqueada img { filter: grayscale(1); }
+.casilla-info { text-align: center; }
+.casilla-info .arbol-ico img { width: 84px; height: 84px; }
+
+/* 0.2.5b: fondo del árbol v2 con las casillas colocadas sobre los huecos de las ramas */
+.arbol-fondo { position: relative; display: block; width: 100%; max-width: 520px; margin: 0 auto; aspect-ratio: 1080 / 1920; background: var(--fondo-arbol) center / 100% 100% no-repeat; border-radius: 14px; overflow: hidden; }
+.arbol-fondo .rama { display: contents; }
+.rama-nombre { position: absolute; top: 1.2%; margin: 0; font-size: .95rem; padding: 2px 10px; border-radius: 10px; background: rgba(0, 0, 0, .5); }
+.rama-olfato .rama-nombre { left: 3%; } .rama-fuerza .rama-nombre { right: 3%; }
+.rama-corazon .rama-nombre { left: 62%; top: 60%; }
+.arbol-fondo .casilla { position: absolute; width: 15%; aspect-ratio: 1; transform: translate(-50%, -50%); padding: 0; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .35); background: rgba(8, 12, 20, .55); }
+.arbol-fondo .casilla .pot-ico, .arbol-fondo .casilla .arbol-ico { display: flex; }
+.arbol-fondo .casilla .pot-ico img, .arbol-fondo .casilla img { width: 88%; height: 88%; object-fit: contain; margin: auto; }
+.arbol-fondo .casilla-precio { position: absolute; right: -6%; bottom: -8%; min-width: 1.3em; padding: 0 4px; border-radius: 9px; background: rgba(0, 0, 0, .75); }
+.arbol-fondo .casilla.aprendida { border-color: #ffd54a; box-shadow: 0 0 10px #ffd54a; background: rgba(255, 213, 74, .18); }
+.arbol-fondo .casilla .candado-mini { position: absolute; left: -4%; top: -4%; }
+
+/* ---------- 0.2.6: pantalla de inicio nueva (maqueta de Camachin) y arena v2 ---------- */
+.inicio5 { position: relative; justify-content: flex-start; gap: 0; padding: 0 0 calc(10px + var(--sa-b)); background: var(--fondo-inicio) center / cover no-repeat, var(--noche); }
+.inicio5::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(8,12,20,0) 0%, rgba(8,12,20,0) 52%, rgba(8,12,20,.72) 64%, rgba(8,12,20,.88) 100%); }   /* calma los cubos que pasaban por detrás de los iconos */
+.inicio5 > * { position: relative; z-index: 1; }
+.ini-logo { margin-top: calc(var(--sa-t) + 2.5vh); display: flex; justify-content: center; width: 100%; }
+.ini-logo .logo { width: min(66%, 330px); }
+.ini-jugar { margin: 2.2vh 0 2vh; width: min(88%, 440px); padding: 0; border: 0; background: none; filter: drop-shadow(0 0 22px rgba(242, 193, 78, .45)); transition: transform .12s; }
+.ini-jugar:active { transform: scale(.97); }
+.ini-jugar img { width: 100%; display: block; }
+.ini-rejilla { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.6vh 10px; width: min(94%, 470px); margin-top: auto; padding: 1.2vh 4px 1vh; border-radius: 22px; background: radial-gradient(ellipse at center, rgba(8,12,20,.55), rgba(8,12,20,0) 75%); }
+.ini-icono { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0; border: 0; background: none; color: #FAF4E6; font: 700 clamp(12px, 1.9vh, 15px) var(--texto); text-shadow: 0 0 3px #0A0E16, 0 0 3px #0A0E16, 0 1px 4px #0A0E16; }
+.ini-icono img { width: min(26vw, 118px); height: auto; aspect-ratio: 1; filter: drop-shadow(0 4px 8px rgba(0,0,0,.6)); transition: transform .12s; }
+.ini-icono:active img { transform: scale(.94); }
+.inicio5 .pie-inicio { margin-top: 1.4vh; }
+html.arena-v2 .pieza.arena { background: radial-gradient(circle at 50% 55%, rgba(20, 28, 40, .55), rgba(20, 28, 40, .25) 70%); border-radius: 16%; }
+html.arena-v2 .pieza.arena img { filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); }
