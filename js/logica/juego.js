@@ -147,6 +147,9 @@
     if (tiene(P, 'rastreadora')) TB.activarProximos(T);
     return P;
   }
+  // 0.2.8 seguro: si queda un objetivo de obstaculos pendiente y ya no hay ninguno en el tablero, se da por cumplido
+  function quedanObstaculos(T) { let n = 0; for (let y = 0; y < T.h; y++) for (let x = 0; x < T.w; x++) { const v = TB.celda(T, x, y); if (v && ((v.t === 'piedra' && !v.arena) || (v.t === 'cubo' && v.h > 0))) n++; } return n; }
+  function asegurarObstaculos(P) { for (const o of P.objetivos) if (o.tipo === 'piedra' && o.falta > 0 && quedanObstaculos(P.T) === 0) o.falta = 0; }
   function anotar(P, R, cuentaMov) {
     const ev = { R, danio: 0, ataque: null, fase2: false };
     for (const o of P.objetivos) {
@@ -170,6 +173,7 @@
       // Sin jugadas: el tablero se baraja solo; sin «Instinto» cuesta 1 movimiento (nunca el último)
       if (R.barajado && !tiene(P, 'instinto') && P.movimientos > 1) { P.movimientos--; ev.barajadoCoste = true; }
     }
+    if (!P.jefe) asegurarObstaculos(P);
     const hecho = P.jefe ? P.jefe.pv <= 0 : P.objetivos.every(o => o.falta <= 0);
     if (hecho) { P.estado = 'ganada'; P.movFin = P.movimientos; } else if (P.movimientos <= 0) {
       if (tiene(P, 'segunda_oportunidad') && !P.segundaUsada && !P.jefe) {   // (no en jefes: así el árbol completo sigue siendo un reto)
@@ -393,7 +397,8 @@
     const N = generarNivel(mundo, Math.min(48, base), 'normal');
     N.cazadora = true; N.nivelCaz = k; N.n = k; N.id = 'caz-' + k; N.semilla = C.semilla + '-n' + k;
     N.movimientos = Math.max(9, Math.round(N.movimientos * (0.8 - 0.12 * d)));
-    for (const o of N.objetivos) if (o.cantidad) o.cantidad = Math.max(8, Math.round(o.cantidad * (0.7 + 0.25 * d) / 5) * 5);
+    // 0.2.8: los objetivos de obstáculos (piedra, hielo, arenisca) NO se reescalan: nunca pueden pedir más de los que hay en el tablero
+    for (const o of N.objetivos) if (o.cantidad && o.tipo != 'piedra') o.cantidad = Math.max(8, Math.round(o.cantidad * (0.7 + 0.25 * d) / 5) * 5);
     N.movBase = N.movimientos; N.marca3 = Infinity; return N;
   }
   function crearCazadora(perfil, semilla) {

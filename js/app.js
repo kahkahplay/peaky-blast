@@ -242,7 +242,7 @@
           el('div', { class: 'jefe-datos' }, el('span', { class: 'debil' }, 'Débil: ', el('img', { class: 'ico-cubo', src: A.cubos[P.jefe.debil], alt: J.COLORES[P.jefe.debil] })),
             el('span', { class: 'cuenta', id: 'jefe-cuenta' })))));
     } else {
-      arriba.append(movs, el('img', { class: 'monster-img', src: peakyDe(N.mundo), alt: 'Peaky' }), el('div', { class: 'objetivos', id: 'objetivos' }));
+      arriba.append(movs, el('img', { class: 'monster-img' + (enCaz && (A.cazadora || {}).icono ? ' peaky-cazadora' : ''), src: enCaz && (A.cazadora || {}).icono ? A.cazadora.icono : peakyDe(N.mundo), alt: 'Peaky' }), el('div', { class: 'objetivos', id: 'objetivos' }));
     }
     if (P.T.prox) arriba.append(el('div', { class: 'proximos', id: 'proximos', title: 'Rastreadora: siguiente cubo de cada columna' }));
     m.classList.add('mundo-' + N.mundo);
@@ -278,10 +278,19 @@
     pintarTablero(); pintarHud();
   }
   const pos = (x, y) => 'left:' + (x * 100 / P.T.w) + '%;top:' + (y * 100 / P.T.h) + '%';
+  // 0.2.8: piezas especiales propias de la Cazadora: hueso (cohete), pelota (bomba) y chuche (disco, limpia un color)
+  function piezaCazadora(e) {
+    if (!P || !P.cazadora) return null;
+    const C6 = A.cazadora || {};
+    if (e === 'cohete_h' || e === 'cohete_v') return A.arbol && A.arbol.hueso;
+    if (e === 'bomba') return 'img/fase7/pelota.png';
+    if (e === 'disco') return C6.chuche;
+    return null;
+  }
   function crearPieza(v, x, y, desdeY) {
     const d = el('div', { class: 'pieza ' + v.t + (v.e ? ' ' + v.e : '') + (v.arena ? ' arena' : ''), 'data-id': v.id, style: pos(x, desdeY != null ? desdeY : y) });
     if (v.t === 'cubo') { d.append(el('img', { src: A.cubos[v.c], alt: '', draggable: 'false' })); capa(d, v); }
-    if (v.t === 'esp') d.append(el('img', { src: (A.reliquias[P.N.mundo] || A.especiales)[v.e] || A.especiales[v.e], alt: nombreReliquia(v.e, P.N.mundo), draggable: 'false' }));
+    if (v.t === 'esp') { const cz = piezaCazadora(v.e); d.append(el('img', { class: cz ? 'esp-caz esp-' + v.e : null, src: cz || (A.reliquias[P.N.mundo] || A.especiales)[v.e] || A.especiales[v.e], alt: nombreReliquia(v.e, P.N.mundo), draggable: 'false' })); }
     if (v.t === 'piedra') d.append(el('img', { src: imgPiedra(v), alt: '', draggable: 'false' }));
     elems.set(v.id, d); $('#tablero').append(d); return d;
   }
@@ -454,6 +463,7 @@
   // 0.2: al ganar explotan los especiales que queden y cada movimiento sobrante es un cohete con puntos. Tocar la pantalla lo salta.
   let saltarFinal = false, enFinal = false;
   async function finalNivel() {
+    if (P.cazadora) { P.finHecho = true; return victoria(); }   // 0.2.8: en la Cazadora no hay bonus final: los movimientos sobrantes pasan al siguiente sin dar puntos
     bloqueado = true; saltarFinal = false; enFinal = true;
     if (!P.cazadora) J.marcarSuperado(perfil, P.N); guardar();   // el nivel queda superado aunque se salga durante el bonus
     const app = $('#app'), alTocar = () => { saltarFinal = true; };

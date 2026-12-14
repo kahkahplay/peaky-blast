@@ -1,1 +1,1 @@
-Peaky Blast 0.2.7 (versionCode 8) · PWA 0.2.7-8-25f3dafdd2
+Peaky Blast 0.2.8 (versionCode 9) · PWA 0.2.8-9-824e371dd6

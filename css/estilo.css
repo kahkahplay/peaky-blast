@@ -1,3 +1,4 @@
+@font-face { font-family: 'Alfa Slab One'; src: url('../fonts/alfa-slab-one.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
 /* Peaky Blast 0.2.2 · estilo pintado, serio y frío (paleta de Camachin: identidad/paleta.txt) */
 :root {
   --noche: #101826; --fiordo: #2F5F7A; --niebla: #C9D1D6; --oro: #F2C14E; --ambar: #F28A1E; --ocre: #A8782F; --piel: #6B4A2B; --musgo: #5E6B3A; --rojo: #E01B1B;
@@ -399,3 +400,15 @@ html.arena-v2 .pieza.arena img { filter: drop-shadow(0 2px 3px rgba(0,0,0,.45));
 .puntos .estrella-obj.si { -webkit-text-stroke: 0; }
 .puntos .barra-obj { height: 7px; width: 92%; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.18); }
 .puntos .estrella-mov { font-size: 13px; }
+
+/* 0.2.8 · piezas propias de la Cazadora */
+.pieza img.esp-caz { object-fit: contain; }
+.pieza img.esp-cohete_h { transform: rotate(-45deg) scale(1.15); }
+.pieza img.esp-cohete_v { transform: rotate(45deg) scale(1.15); }
+.monster-img.peaky-cazadora { object-fit: contain; }
+.pieza img.esp-bomba { transform: scale(1.39); }
+/* 0.2.8 · el hueso (diagonal) se pone horizontal para el cohete de fila y vertical para el de columna; especificidad mayor que las reglas de reliquias por mundo */
+html .pantalla-nivel .pieza.esp img.esp-cohete_h { transform: rotate(45deg) scale(1.4); }
+html .pantalla-nivel .pieza.esp img.esp-cohete_v { transform: rotate(-45deg) scale(1.4); }
+html .pantalla-nivel .pieza.esp img.esp-bomba { transform: scale(1.39); }
+html .pantalla-nivel .pieza.esp img.esp-disco { transform: scale(1.32); }
