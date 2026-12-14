@@ -20,7 +20,7 @@
   function cabecera(titulo, volver) {
     return el('header', { class: 'cabecera panel' }, boton('‹', 'btn-volver', volver, 'btn-redondo'), el('h1', { text: titulo }), monedasEl());
   }
-  function ir(p, arg) { if (pantalla === 'nivel' && P && P.estado === 'ganada') { saltarFinal = true; aplicarVictoria(); } cerrarCapa(); pantalla = p; if (p !== 'nivel') S.musica('mapa'); const m = $('#pantalla'); m.className = 'pantalla-' + p; m.replaceChildren(); ({ inicio, mundos, mapa, nivel, tienda, ayudas, stickers, arbol, ajustes, acerca })[p](m, arg); }
+  function ir(p, arg) { if (pantalla === 'nivel' && P && P.estado === 'ganada') { saltarFinal = true; aplicarVictoria(); } cerrarCapa(); pantalla = p; if (p !== 'nivel') S.musica('mapa'); const m = $('#pantalla'); m.className = 'pantalla-' + p; m.replaceChildren(); ({ inicio: inicio7, cazadora, mundos, mapa, nivel, tienda, ayudas, stickers, arbol, ajustes, acerca })[p](m, arg); }
 
   // ---------- capa (diálogos) ----------
   function abrirCapa(nodo, alCerrar) { const c = $('#capa'); c.replaceChildren(el('div', { class: 'dialogo panel' }, nodo)); c.hidden = false; capaAbierta = alCerrar || cerrarCapa; }
@@ -37,6 +37,72 @@
         cel('btn-tienda', 'Tienda', 'tienda', () => ir('tienda')), cel('btn-arbol', 'Habilidades', 'habilidades', () => ir('arbol')), cel('btn-stickers', 'Stickers', 'stickers', () => ir('stickers')),
         cel('btn-ayudas', 'Ayudas', 'ayudas', () => ir('ayudas')), cel('btn-ajustes', 'Ajustes', 'ajustes', () => ir('ajustes')), cel('btn-acerca', 'Acerca de', 'acerca_de', () => ir('acerca'))),
       el('div', { class: 'pie-inicio' }, monedasEl(), el('span', { class: 'estrellas-total', id: 'estrellas-total', title: 'Huesos para gastar en el árbol' }, icoHueso(), ' ' + J.huesosSaldo(perfil)))));
+  }
+
+
+  // ---------- 0.2.7 · inicio: Peaky aventuras + Cazadora de chuches ----------
+  const icoChuche = (peq) => { const C6 = A.cazadora || {}; const src = C6.chuche || C6.chuchePequena; return src ? el('img', { class: 'ico-chuche', src, alt: 'Peaky chuches' }) : el('span', { class: 'ico-chuche prov', text: '🍪' }); };
+  const botonInfo = (id, fn, etiqueta) => el('button', { class: 'ini-info', id, 'aria-label': etiqueta, onclick: e => { e.stopPropagation(); S.efecto('clic'); fn(); } }, 'i');
+  function panelInfo(titulo, id, lineas) {
+    abrirCapa(el('div', { class: 'panel-info', id }, el('h2', { text: titulo }), el('ul', { class: 'info-lista' }, lineas.map(t => el('li', {}, t))),
+      el('div', { class: 'botones' }, boton('Cerrar', 'btn-cerrar-info', cerrarCapa, 'principal'))));
+  }
+  const infoAventuras = () => panelInfo('Peaky aventuras', 'info-aventuras', [
+    'El modo historia: mundos con niveles y un jefe final al terminar cada mundo. Vence al jefe final para abrir el mundo siguiente.',
+    'Cada nivel da de 1 a 3 huesos: uno por ganar, otro si te sobran 3 movimientos o más y otro si llegas a la puntuación objetivo. Las dos extra son independientes.',
+    'Si usas 3 ayudas o más en una partida, el nivel da solo 1 hueso.',
+    'Ganas monedas por cada nivel superado y 10 más por cada hueso. Con las monedas compras ayudas en la Tienda.',
+    'Con los huesos aprendes habilidades de Peaky en el árbol.',
+    'Se desbloquean: ayudas nuevas en cada mundo, habilidades del árbol, Peaky Stickers y, al pasar Grecia y Roma, el modo Cazadora de chuches.']);
+  const infoCazadora = () => panelInfo('Cazadora de chuches', 'info-cazadora', [
+    'Se desbloquea al pasar Grecia y Roma (vencer a la Hidra).',
+    'Eliges 3 ayudas de las que hayas desbloqueado en Peaky aventuras. Empiezas con 1 uso de cada una.',
+    'Cada 3 niveles eliges 1 uso extra de una de esas 3 ayudas.',
+    'Los niveles van seguidos y los movimientos que te sobran pasan al siguiente. Cada 10 niveles hay un jefe.',
+    'Ganas 1 Peaky chuche por cada nivel superado y 5 por cada jefe.',
+    'Si te quedas sin movimientos puedes seguir una sola vez por partida pagando 150 monedas, con 3 movimientos más.']);
+  // 0.2.7 · modos de juego del inicio (fila de 3 iconos redondos). Para activar un modo nuevo: rellena su hueco con id, icono, etiqueta, abierto(), ir() e info().
+  function modosInicio() {
+    const C6 = A.cazadora || {}, abierta = J.cazadoraDesbloqueada(perfil);
+    const pronto = { id: 'proximamente', proximamente: true, etiqueta: 'Próximamente', icono: C6.proximamente || null };
+    return [
+      Object.assign({}, pronto, { id: 'proximamente-1' }),
+      { id: 'cazadora', etiqueta: 'Cazadora de chuches', icono: abierta ? C6.icono : C6.iconoBloqueado, abierto: () => abierta, bloqueo: 'Se desbloquea al pasar Grecia y Roma', ir: () => { S.arrancar(); ir('cazadora'); }, info: infoCazadora },
+      Object.assign({}, pronto, { id: 'proximamente-2' })
+    ];
+  }
+  function filaModos() {
+    return el('div', { class: 'ini-modos', id: 'ini-modos' }, modosInicio().map(M => {
+      if (M.proximamente) return el('div', { class: 'ini-modo proximamente', id: 'modo-' + M.id },
+        el('button', { class: 'ini-modo-boton', 'aria-label': 'Próximamente', onclick: () => { S.efecto('clic'); toast('Muy pronto'); } },
+          M.icono ? el('img', { src: M.icono, alt: '', draggable: 'false' }) : el('span', { class: 'modo-prov', text: '?' })),
+        el('span', { class: 'ini-modo-etiqueta', text: M.etiqueta }));
+      const abierto = M.abierto();
+      return el('div', { class: 'ini-modo' + (abierto ? '' : ' bloqueada'), id: 'modo-' + M.id },
+        el('button', { class: 'ini-modo-boton', id: 'btn-' + M.id, 'aria-label': M.etiqueta, onclick: () => { if (!abierto) { S.efecto('error'); return toast(M.bloqueo); } M.ir(); } },
+          M.icono ? el('img', { src: M.icono, alt: '', draggable: 'false' }) : el('span', { class: 'modo-prov' }, icoChuche())),
+        M.info ? botonInfo('btn-info-' + M.id, M.info, 'Normas de ' + M.etiqueta) : null,
+        el('span', { class: 'ini-modo-etiqueta', text: M.etiqueta }),
+        abierto || !M.bloqueo ? null : el('span', { class: 'caz-bloqueo', id: 'caz-bloqueo', text: M.bloqueo }));
+    }));
+  }
+  function inicio7(m) {
+    const I = A.inicio, C6 = A.cazadora || {}, abierta = J.cazadoraDesbloqueada(perfil);
+    const cel = (id, txt, ico, f) => el('button', { class: 'ini-icono', id, 'aria-label': txt, onclick: f }, el('img', { src: I.iconos[ico], alt: '', draggable: 'false' }), el('span', { text: txt }));
+    const artCaz = abierta ? C6.boton : C6.botonBloqueado;
+    const caz = el('button', { class: 'ini-cazadora' + (abierta ? '' : ' bloqueada'), id: 'btn-cazadora', 'aria-label': 'Cazadora de chuches', onclick: () => { if (!abierta) { S.efecto('error'); return toast('Se desbloquea al pasar Grecia y Roma'); } S.arrancar(); ir('cazadora'); } },
+      artCaz ? [el('img', { src: artCaz, alt: '', draggable: 'false' }), el('span', { class: 'caz-contenido' }, abierta ? icoChuche() : (C6.iconoBloqueado ? el('img', { class: 'caz-ico-bloqueado', src: C6.iconoBloqueado, alt: '' }) : el('span', { class: 'candado-mini' })), el('span', { class: 'caz-texto', text: 'Cazadora de chuches' }))] : el('span', { class: 'caz-prov' }, abierta ? icoChuche() : el('span', { class: 'candado-mini' }), el('b', { text: 'Cazadora de chuches' })));
+    m.append(el('div', { class: 'inicio inicio5 inicio7', style: '--fondo-inicio:url("' + absUrl(I.fondo) + '")' },
+      el('div', { class: 'ini-logo' }, el('img', { class: 'logo', src: A.logo, alt: 'Peaky Blast' })),
+      el('div', { class: 'ini-boton-caja' },
+        el('button', { class: 'ini-jugar', id: 'btn-jugar', 'aria-label': 'Peaky aventuras', onclick: () => { S.arrancar(); ir('mundos'); } }, el('img', { src: I.boton, alt: '', draggable: 'false' }), el('span', { class: 'ini-jugar-texto', text: 'Peaky aventuras' })),
+        botonInfo('btn-info-aventuras', infoAventuras, 'Qué es Peaky aventuras')),
+      filaModos(),
+      el('div', { class: 'ini-rejilla' },
+        cel('btn-tienda', 'Tienda', 'tienda', () => ir('tienda')), cel('btn-arbol', 'Habilidades', 'habilidades', () => ir('arbol')), cel('btn-stickers', 'Stickers', 'stickers', () => ir('stickers')),
+        cel('btn-ayudas', 'Ayudas', 'ayudas', () => ir('ayudas')), cel('btn-ajustes', 'Ajustes', 'ajustes', () => ir('ajustes')), cel('btn-acerca', 'Acerca de', 'acerca_de', () => ir('acerca'))),
+      el('div', { class: 'pie-inicio' }, monedasEl(), el('span', { class: 'estrellas-total', id: 'estrellas-total', title: 'Huesos para gastar en el árbol' }, icoHueso(), ' ' + J.huesosSaldo(perfil)),
+        el('span', { class: 'chuches-total', id: 'chuches-total', title: 'Peaky chuches' }, icoChuche(true), ' ' + (perfil.chuches || 0)))));
   }
 
   const mundoDe = id => J.MUNDOS.find(x => x.id === id) || J.MUNDOS[0];
@@ -154,11 +220,20 @@
   // ---------- nivel ----------
   let P = null, bloqueado = false, potSel = null, elems = new Map(), nodosN = null, habs = [];
   function nivel(m, N) {
-    P = J.crearPartida(N, PRUEBAS && Q.get('semilla') ? Q.get('semilla') : (PRUEBAS ? N.semilla : Date.now()), { arbol: J.arbolDe(perfil) });
+    const enCaz = !!(N && (N.cazadora || N.cazSiguiente));
+    if (enCaz && !CZ) return ir('inicio');
+    if (N && N.cazSiguiente) { P = J.siguienteNivelCazadora(CZ); N = P.N; }
+    else if (enCaz) P = J.crearPartidaCazadora(CZ, 0);
+    else P = J.crearPartida(N, PRUEBAS && Q.get('semilla') ? Q.get('semilla') : (PRUEBAS ? N.semilla : Date.now()), { arbol: J.arbolDe(perfil) });
     bloqueado = false; potSel = null; elems = new Map();
     const arriba = el('section', { class: 'zona-monster panel' + (P.jefe ? ' con-jefe' : '') });
     const movs = el('div', { class: 'marcadores' }, el('div', { class: 'movs', id: 'movs' }, el('small', { text: 'Movimientos' }), el('b', { text: String(P.movimientos) })),
-      el('div', { class: 'puntos', id: 'puntos' }, el('small', { text: 'Puntos' }), el('b', { text: '0' }), el('span', { class: 'puntos-estrellas', id: 'puntos-estrellas' }, [1, 2, 3].map(() => el('i', {}, '')))));
+      enCaz ? el('div', { class: 'puntos', id: 'puntos' }, el('small', { text: 'Puntos de la partida' }), el('b', { text: '0' }), el('span', { class: 'caz-hud-chuches', id: 'caz-hud-chuches' }))
+      : el('div', { class: 'puntos', id: 'puntos' }, el('small', { text: 'Puntos' }), el('b', { id: 'objetivo-puntos' }),
+        el('span', { class: 'objetivo-linea', id: 'objetivo-linea' }, el('span', { id: 'objetivo-texto' }), el('span', { class: 'estrella-obj', id: 'estrella-obj', text: '★' })),
+        el('span', { class: 'barra-obj', id: 'barra-obj' }, el('i', {})),
+        el('span', { class: 'estrella-mov', id: 'estrella-mov', title: 'Estrella de movimientos: sobran 3 o más' }, el('span', { text: '★' }), el('small', { text: '3+ mov.' }))));
+    P.objetivoAvisado = false;
     if (P.jefe) {
       arriba.append(movs, el('div', { class: 'jefe-caja' },
         el('img', { class: 'jefe-img' + (A.jefes[P.jefe.id].provisional ? ' provisional' : ''), id: 'jefe-img', src: A.jefes[P.jefe.id].normal, alt: P.jefe.nombre }),
@@ -171,6 +246,7 @@
     }
     if (P.T.prox) arriba.append(el('div', { class: 'proximos', id: 'proximos', title: 'Rastreadora: siguiente cubo de cada columna' }));
     m.classList.add('mundo-' + N.mundo);
+    m.classList.toggle('dificil', !enCaz && N.modo === 'dificil');   // 0.2.7: brillo rojo del marco en difícil (historia)
     const Mn = mundoDe(N.mundo); m.style.setProperty('--fondo-nivel', 'url("' + absUrl((A.fondosNivel && A.fondosNivel[N.mundo]) || A.tiras[Mn.tiras[0]]) + '")');
     const marco = A.marcos && A.marcos[N.mundo];
     const tab = el('div', { class: 'tablero obst-' + (N.obstaculo || 'piedra'), id: 'tablero', style: '--w:' + P.T.w + ';--h:' + P.T.h });
@@ -186,7 +262,7 @@
     });
     const finToque = e => { if (!ini || e.pointerId !== ini.id) return; const t = ini; ini = null; if (!t.hecho && e.type === 'pointerup') tocarCelda(t.cx, t.cy); };
     tab.addEventListener('pointerup', finToque); tab.addEventListener('pointercancel', finToque);
-    habs = J.habilidadesDe(perfil, N.mundo);
+    habs = enCaz ? CZ.sel.slice() : J.habilidadesDe(perfil, N.mundo);
     const abajo = el('section', { class: 'zona-pot panel' },
       el('span', { class: 'zona-pot-titulo', text: 'Habilidades' }),
       el('div', { class: 'pot-lista' + (habs.length > 4 ? ' muchas' : '') }, habs.map(id => el('button', { class: 'pot', id: 'pot-' + id, onclick: () => elegirPot(id) },
@@ -197,7 +273,7 @@
     const menu = el('button', { class: 'btn btn-redondo btn-menu', id: 'btn-pausa', 'aria-label': 'Menú' }, el('span', { class: 'ico-menu' }));
     let ultimoMenu = 0; const abrirMenu = () => { if (Date.now() - ultimoMenu < 400) return; ultimoMenu = Date.now(); S.efecto('clic'); pausa(); };
     menu.addEventListener('pointerup', abrirMenu); menu.addEventListener('click', abrirMenu);
-    m.append(el('div', { class: 'barra-nivel' }, el('span', { class: 'hueco' }), el('div', { class: 'nivel-titulo', text: (N.jefe ? (J.JEFES[N.jefe].mini ? 'Mini-jefe' : 'Jefe final') + ' · Nivel ' + N.n : 'Nivel ' + N.n) + (N.modo === 'dificil' ? ' · Difícil' : '') }), menu), arriba, el('div', { class: 'tablero-marco' }, el('div', { class: 'marco-mundo marco-' + N.mundo + (marco ? ' con-arte' : ' provisional'), id: 'marco-tablero', style: marco ? '--marco:url("' + absUrl(marco.img) + '");--marco-corte:' + marco.corte + ';--marco-borde:' + marco.borde + 'px;--fuera-f:' + (marco.fuera || 0.8) : null }, tab)), abajo);
+    m.append(el('div', { class: 'barra-nivel' }, el('span', { class: 'hueco' }), el('div', { class: 'nivel-titulo', text: enCaz ? 'Cazadora · Nivel ' + N.nivelCaz + (N.jefe ? ' · Jefe' : '') : (N.jefe ? (J.JEFES[N.jefe].mini ? 'Mini-jefe' : 'Jefe final') + ' · Nivel ' + N.n : 'Nivel ' + N.n) + (N.modo === 'dificil' ? ' · Difícil' : '') }), menu), arriba, el('div', { class: 'tablero-marco' }, el('div', { class: 'marco-mundo marco-' + N.mundo + (marco ? ' con-arte' : ' provisional'), id: 'marco-tablero', style: marco ? '--marco:url("' + absUrl(marco.img) + '");--marco-corte:' + marco.corte + ';--marco-borde:' + marco.borde + 'px;--fuera-f:' + (marco.fuera || 0.8) : null }, tab)), abajo);
     S.musica(N.jefe ? 'jefe' : 'mapa');
     pintarTablero(); pintarHud();
   }
@@ -250,8 +326,18 @@
     $('#movs b').textContent = String(P.movimientos);
     $('#movs').classList.toggle('pocos', P.movimientos <= 5);
     $('#puntos b').textContent = String(P.puntos);
-    const sinAyuda = !P.ayudas && P.movimientos >= 3; [...$('#puntos-estrellas').children].forEach((i, k) => i.classList.toggle('si', k === 0 ? P.puntos > 0 : k === 1 ? sinAyuda && P.puntos > 0 : false)); $('#puntos-estrellas').title = sinAyuda ? '2★ asegurado si ganas sin ayudas y con 3+ movimientos' : 'Has usado ayudas o te quedan menos de 3 movimientos: 1★';
-    for (const id of habs) { const n = perfil.potenciadores[id] || 0; $('#pot-num-' + id).textContent = String(n); $('#pot-' + id).classList.toggle('vacio', n <= 0); $('#pot-' + id).classList.toggle('elegido', potSel === id); }
+    if (P.cazadora) { $('#puntos b').textContent = String(CZ.puntos + P.puntos); $('#caz-hud-chuches').replaceChildren(icoChuche(true), ' ' + (perfil.chuches || 0)); }
+    else {
+      const marca = P.N.marca3 || Infinity, llegado = P.puntos >= marca, sobran = P.movFin != null ? P.movFin : P.movimientos;
+      $('#objetivo-puntos').hidden = true;
+      $('#objetivo-texto').textContent = P.puntos + ' / ' + marca;
+      $('#barra-obj i').style.width = Math.min(100, P.puntos / marca * 100) + '%';
+      $('#estrella-obj').classList.toggle('si', llegado); $('#objetivo-linea').classList.toggle('llegado', llegado);
+      const movOk = sobran >= 3 && (P.usosAyuda || 0) < 3; $('#estrella-mov').classList.toggle('apagada', !movOk);
+      $('#estrella-mov').title = movOk ? 'Estrella de movimientos: vas bien (3 o más)' : 'Estrella de movimientos apagada: quedan menos de 3 movimientos o 3 ayudas usadas';
+      if (llegado && !P.objetivoAvisado) { P.objetivoAvisado = true; if (P.puntos > 0) { S.efecto('especial'); $('#estrella-obj').classList.add('brilla'); } }
+    }
+    for (const id of habs) { const n = P.cazadora ? (CZ.stock[id] || 0) : (perfil.potenciadores[id] || 0); $('#pot-num-' + id).textContent = String(n); $('#pot-' + id).classList.toggle('vacio', n <= 0); $('#pot-' + id).classList.toggle('elegido', potSel === id); }
     if (P.jefe) {
       const J0 = P.jefe; $('#jefe-pv').style.width = (J0.pv / J0.pvMax * 100) + '%'; $('#jefe-pv-texto').textContent = J0.pv + ' / ' + J0.pvMax;
       $('#jefe-cuenta').textContent = 'Ataca en ' + J0.cuenta + (J0.cuenta === 1 ? ' turno' : ' turnos'); $('#jefe-cuenta').classList.toggle('inminente', J0.cuenta <= 1);
@@ -263,10 +349,10 @@
   }
   function elegirPot(id) {
     if (bloqueado || P.estado !== 'jugando') return;
-    if (!(perfil.potenciadores[id] > 0)) { S.efecto('error'); return toast('No te quedan. Consigue más en la Tienda con monedas.'); }
+    if (!((P.cazadora ? (CZ.stock[id] || 0) : (perfil.potenciadores[id] || 0)) > 0)) { S.efecto('error'); return toast(P.cazadora ? 'No te quedan usos de esta ayuda en esta partida' : 'No te quedan. Consigue más en la Tienda con monedas.'); }
     S.efecto('clic');
-    if (id === 'escudo') { J.usarPotenciador(P, 'escudo'); J.gastarPotenciador(perfil, 'escudo'); guardar(); pintarHud(); return toast('Escudo vikingo: 3 movimientos rompiendo también lo de alrededor'); }
-    if (id === 'barajar') { J.usarPotenciador(P, 'barajar'); J.gastarPotenciador(perfil, 'barajar'); guardar(); pintarTablero(); pintarHud(); return toast('Cubos mezclados'); }
+    if (id === 'escudo') { if (P.cazadora) J.usarAyudaCazadora(CZ, P, 'escudo'); else { J.usarPotenciador(P, 'escudo'); J.gastarPotenciador(perfil, 'escudo'); guardar(); } pintarHud(); return toast('Escudo vikingo: 3 movimientos rompiendo también lo de alrededor'); }
+    if (id === 'barajar') { if (P.cazadora) J.usarAyudaCazadora(CZ, P, 'barajar'); else { J.usarPotenciador(P, 'barajar'); J.gastarPotenciador(perfil, 'barajar'); guardar(); } pintarTablero(); pintarHud(); return toast('Cubos mezclados'); }
     potSel = potSel === id ? null : id; pintarHud(); if (potSel) toast(({ martillo: 'Toca la casilla que quieres romper', bomba: 'Toca dónde poner la bomba', lanza: 'Toca la columna que quieres romper', hoguera: 'Toca el centro de la cruz de fuego', estampida: 'Toca el tablero: la estampida rompe las 2 filas de abajo', pintura: 'Toca el cubo que quieres pintar', rayo: 'Toca la columna donde empieza el rayo', catapulta: 'Toca el centro del 5×5', ola: 'Toca la columna central de la ola (rompe 3)' })[id] || 'Toca el tablero');
   }
   const espera = ms => new Promise(ok => setTimeout(ok, PRUEBAS && Q.has('rapido') ? 0 : ms));
@@ -276,8 +362,8 @@
     if (potSel) {
       const id = potSel;
       if (id === 'pintura') { const c = TB.celda(P.T, x, y); if (!c || c.t !== 'cubo') { S.efecto('error'); toast('Solo se pueden pintar cubos'); return false; } elegirColor(x, y); return true; }
-      ev = J.usarPotenciador(P, id, x, y); if (!ev) return false;
-      J.gastarPotenciador(perfil, id); potSel = null; guardar();
+      ev = P.cazadora ? J.usarAyudaCazadora(CZ, P, id, x, y) : J.usarPotenciador(P, id, x, y); if (!ev) return false;
+      if (!P.cazadora) J.gastarPotenciador(perfil, id); potSel = null; guardar();
       if (!ev.R) { S.efecto('ok'); pintarTablero(); pintarHud(); return true; }
     } else {
       const antes = TB.celda(P.T, x, y); ev = J.tocar(P, x, y);
@@ -295,7 +381,7 @@
     abrirCapa(el('div', { class: 'elegir-color', id: 'elegir-color' }, el('h2', { text: 'Pintura' }), el('p', { class: 'nota', text: '¿De qué color lo pintas?' }),
       el('div', { class: 'colores' }, P.N.colores.filter(c => c !== actual).map(c => el('button', { class: 'color-btn', id: 'color-' + c, onclick: () => {
         const ev = J.usarPotenciador(P, 'pintura', x, y, c); cerrarCapa(); if (!ev) return;
-        J.gastarPotenciador(perfil, 'pintura'); potSel = null; guardar(); S.efecto('especial'); const d = elems.get(TB.celda(P.T, x, y).id); if (d) { d.remove(); elems.delete(TB.celda(P.T, x, y).id); } pintarTablero(); pintarHud();
+        if (P.cazadora) CZ.stock.pintura = Math.max(0, (CZ.stock.pintura || 0) - 1); else J.gastarPotenciador(perfil, 'pintura'); potSel = null; guardar(); S.efecto('especial'); const d = elems.get(TB.celda(P.T, x, y).id); if (d) { d.remove(); elems.delete(TB.celda(P.T, x, y).id); } pintarTablero(); pintarHud();
       } }, el('img', { src: A.cubos[c], alt: J.COLORES[c] })))),
       el('div', { class: 'botones' }, boton('Cancelar', 'btn-cancelar-color', () => { cerrarCapa(); potSel = null; pintarHud(); }))));
   }
@@ -358,7 +444,7 @@
     if (P && P.estado === 'ganada' && enFinal && !capaAbierta) { saltarFinal = true; return; }
     const jugando = !!P && P.estado === 'jugando';
     abrirCapa(el('div', { class: 'pausa' }, el('h2', { text: jugando ? 'Pausa' : 'Menú' }),
-      el('div', { class: 'botones columna' }, jugando ? boton('Seguir', 'btn-seguir', cerrarCapa, 'principal') : null, boton('Reintentar', 'btn-reintentar-pausa', () => { if (P) ir('nivel', P.N); }), boton('Salir al mapa', 'btn-salir', () => ir('mapa', P ? P.N.mundo : null))),
+      el('div', { class: 'botones columna' }, jugando ? boton('Seguir', 'btn-seguir', cerrarCapa, 'principal') : null, P && P.cazadora ? null : boton('Reintentar', 'btn-reintentar-pausa', () => { if (P) ir('nivel', P.N); }), boton(P && P.cazadora ? 'Abandonar partida' : 'Salir al mapa', 'btn-salir', () => P && P.cazadora ? ir('cazadora') : ir('mapa', P ? P.N.mundo : null))),
       el('div', { class: 'pausa-ajustes' }, filaAjuste('pausa-sonido', 'Efectos de sonido', 'sonido'), filaAjuste('pausa-musica', 'Música', 'musica'))));
   }
   function finPartida() {
@@ -369,7 +455,7 @@
   let saltarFinal = false, enFinal = false;
   async function finalNivel() {
     bloqueado = true; saltarFinal = false; enFinal = true;
-    J.marcarSuperado(perfil, P.N); guardar();   // el nivel queda superado aunque se salga durante el bonus
+    if (!P.cazadora) J.marcarSuperado(perfil, P.N); guardar();   // el nivel queda superado aunque se salga durante el bonus
     const app = $('#app'), alTocar = () => { saltarFinal = true; };
     app.addEventListener('pointerdown', alTocar, true);
     const aviso = el('div', { class: 'aviso-final', id: 'aviso-final' }, el('b', { text: '¡Bonus final!' }), el('small', { text: 'Toca para saltar' })); app.append(aviso);
@@ -388,14 +474,17 @@
   // Guarda la victoria una sola vez (también si se sale del nivel durante el bonus final)
   function aplicarVictoria() {
     if (P.resultado) return P.resultado;
+    if (P.cazadora) { if (!P.finHecho) J.terminarFinal(P); CZ.ultimo = J.ganarNivelCazadora(perfil, CZ, P); CZ.elegirExtraPendiente = CZ.ultimo.elegirExtra; P.resultado = CZ.ultimo; guardar(); return P.resultado; }
     if (!P.finHecho) J.terminarFinal(P);
     P.resultado = J.aplicarResultado(perfil, P.N, true, J.estrellas(P), P.puntos); guardar(); return P.resultado;
   }
   function victoria() {
+    if (P.cazadora) { aplicarVictoria(); return victoriaCazadora(); }
     {
       const est = J.estrellas(P), r = aplicarVictoria(); S.efecto('victoria');
       const sig = J.generarNivel(P.N.mundo, P.N.n + 1, P.N.modo);
-      const nota = est === 1 ? (P.ayudas ? 'Has usado ayudas: gana sin ellas y con 3 movimientos o más para 2★.' : 'Te han sobrado menos de 3 movimientos: guarda 3 o más para 2★.') : est === 2 ? 'Puntuación total: ' + P.puntos + ' de ' + P.N.marca3 + ' puntos para la 3.ª estrella.' : '¡Perfecto! Puntuación total de ' + P.puntos + ' puntos.';
+      const sobranF = P.movFin != null ? P.movFin : 0, usos = P.usosAyuda || 0, llegaObj = P.puntos >= P.N.marca3;
+      const nota = usos >= 3 ? 'Has usado ' + usos + ' ayudas: con 3 o más el nivel da solo 1 hueso.' : [sobranF >= 3 ? 'Movimientos: te sobraron ' + sobranF + ' (estrella conseguida).' : 'Movimientos: te sobraron ' + sobranF + '; guarda 3 o más para su estrella.', llegaObj ? 'Puntuación: ' + P.puntos + ' de ' + P.N.marca3 + ' (estrella conseguida).' : 'Puntuación: ' + P.puntos + ' de ' + P.N.marca3 + ' para su estrella.'].join(' ');
       const avisos = (r.regalo ? ['Mimos de Anabel: +1 ' + nombreHab(r.regalo)] : []).concat((r.nuevas || []).map(id => '¡Nueva habilidad: ' + nombreHab(id) + '! Tienes 2 de regalo')).concat((r.stickers || []).map(id => '¡Nuevo sticker! ' + J.STICKERS.find(x => x.id === id).nombre + ' (en Peaky Stickers)'));
       avisos.forEach((t, i) => setTimeout(() => toast(t, 2600), 900 + i * 2700));
       const abreMundo = P.N.n === 50 && J.MUNDOS.some(M => M.id === P.N.mundo + 1);
@@ -409,6 +498,7 @@
     }
   }
   function finDerrota() {
+    if (P.cazadora) return derrotaCazadora();
     {
       J.aplicarResultado(perfil, P.N, false, 0); guardar(); S.efecto('derrota');
       const X = J.MOVS_EXTRA;
@@ -421,6 +511,64 @@
           }, 'principal'),
           boton('Reintentar', 'btn-reintentar', () => ir('nivel', P.N)), boton('Mapa', 'btn-mapa', () => ir('mapa')))), () => ir('mapa'));
     }
+  }
+
+
+  // ---------- 0.2.7 · Cazadora de chuches: selección de ayudas, récords y partida ----------
+  let CZ = null, selTmp = [];
+  function cazadora(m) {
+    if (!J.cazadoraDesbloqueada(perfil)) return ir('inicio');
+    const cz = perfil.cazadora || {}, disp = J.ayudasCazadora(perfil);
+    selTmp = (cz.seleccion || []).filter(id => disp.includes(id));
+    const lista = el('div', { class: 'caz-lista', id: 'caz-lista' });
+    const pintar = () => {
+      lista.replaceChildren(...disp.map(id => el('button', { class: 'caz-ayuda panel' + (selTmp.includes(id) ? ' elegida' : ''), id: 'caz-ayuda-' + id, 'aria-pressed': String(selTmp.includes(id)), onclick: () => {
+        S.efecto('clic');
+        if (selTmp.includes(id)) selTmp = selTmp.filter(x => x !== id); else if (selTmp.length < 3) selTmp.push(id); else { S.efecto('error'); return toast('Ya has elegido 3 ayudas: quita una para cambiar'); }
+        pintar();
+      } }, icoHab(id), el('div', { class: 'art-texto' }, el('b', { text: nombreHab(id) }), el('small', { text: J.AYUDA[id] || J.HABILIDADES[id].texto })), el('span', { class: 'caz-marca', text: selTmp.includes(id) ? '✓' : '' }))));
+      $('#caz-cuenta').textContent = 'Elegidas: ' + selTmp.length + ' de 3';
+      $('#btn-jugar-cazadora').disabled = selTmp.length !== 3;
+    };
+    m.append(cabecera('Cazadora de chuches', () => ir('inicio')), el('div', { class: 'tienda-scroll caz-pantalla' },
+      el('div', { class: 'caz-records panel', id: 'caz-records' }, el('span', {}, icoChuche(), ' ' + (perfil.chuches || 0) + ' chuches'), el('span', { id: 'caz-record-nivel', text: 'Mejor nivel: ' + (cz.recordNivel || 0) }), el('span', { id: 'caz-record-puntos', text: 'Mejor puntuación: ' + (cz.recordPuntos || 0) })),
+      (cz.stickers || []).length ? el('p', { class: 'nota centro', id: 'caz-stickers', text: 'Stickers: ' + cz.stickers.map(s => 'Nivel ' + s.split('-')[1]).join(' · ') }) : null,
+      el('p', { class: 'nota centro', text: 'Elige 3 ayudas. Empiezas con 1 uso de cada una y cada 3 niveles ganas 1 uso extra de una de ellas.' }),
+      el('p', { class: 'centro', id: 'caz-cuenta' }), lista,
+      boton('¡Jugar!', 'btn-jugar-cazadora', () => { if (!J.guardarSeleccion(perfil, selTmp)) return; guardar(); CZ = J.crearCazadora(perfil, PRUEBAS ? 'caz-prueba' : Date.now()); ir('nivel', CZ.N); }, 'principal')));
+    pintar();
+  }
+  function elegirExtraCazadora(luego) {
+    abrirCapa(el('div', { class: 'caz-extra', id: 'caz-extra' }, el('h2', { text: '¡Uso extra!' }), el('p', { class: 'nota', text: 'Elige 1 uso más de una de tus 3 ayudas.' }),
+      el('div', { class: 'botones columna' }, CZ.sel.map(id => boton(nombreHab(id) + ' (tienes ' + (CZ.stock[id] || 0) + ')', 'extra-' + id, () => { J.darUsoExtra(CZ, id); cerrarCapa(); toast('+1 ' + nombreHab(id)); luego(); }, 'principal')))));
+  }
+  function pasarNivelCazadora() {
+    const seguir = () => ir('nivel', { cazSiguiente: true });
+    if (CZ.elegirExtraPendiente) { CZ.elegirExtraPendiente = false; elegirExtraCazadora(seguir); } else seguir();
+  }
+  function victoriaCazadora() {
+    const r = CZ.ultimo; S.efecto('victoria');
+    const avisos = (r.stickers || []).map(n => '¡Sticker de la Cazadora: nivel ' + n + '!');
+    avisos.forEach((t, i) => setTimeout(() => toast(t, 2600), 900 + i * 2700));
+    abrirCapa(el('div', { class: 'victoria', id: 'victoria-cazadora' }, el('h2', { text: r.jefe ? '¡Jefe vencido!' : '¡Nivel ' + CZ.superados + ' superado!' }),
+      el('p', { class: 'puntos-victoria', text: P.puntos + ' puntos · total ' + CZ.puntos }),
+      el('p', { class: 'premio', id: 'premio-chuches' }, icoChuche(), '+' + r.chuches + (r.chuches === 1 ? ' Peaky chuche' : ' Peaky chuches')),
+      el('p', { class: 'nota', id: 'caz-sobran', text: 'Te sobran ' + r.sobran + ' movimientos: pasan al nivel ' + (CZ.superados + 1) }),
+      r.recNivel || r.recPuntos ? el('p', { class: 'nota', text: '¡Nuevo récord!' }) : null,
+      el('div', { class: 'botones' }, boton('Salir', 'btn-salir-cazadora', () => ir('cazadora')), boton('Siguiente', 'btn-siguiente-caz', pasarNivelCazadora, 'principal'))), () => ir('cazadora'));
+  }
+  function derrotaCazadora() {
+    S.efecto('derrota');
+    const puede = !CZ.seguida, alcanza = perfil.monedas >= J.CAZ.precioSeguir;
+    abrirCapa(el('div', { class: 'derrota', id: 'derrota-cazadora' }, el('h2', { text: 'Sin movimientos' }),
+      el('p', { id: 'caz-fin-resumen', text: 'Has llegado al nivel ' + CZ.nivel + ' con ' + CZ.puntos + ' puntos y ' + CZ.chuches + ' chuches.' }),
+      el('p', { class: 'nota', text: 'Mejor nivel: ' + (perfil.cazadora.recordNivel || 0) + ' · Mejor puntuación: ' + (perfil.cazadora.recordPuntos || 0) }),
+      el('div', { class: 'botones columna' },
+        puede ? boton('Seguir: +3 movimientos (' + J.CAZ.precioSeguir + ' monedas)', 'btn-seguir-cazadora', () => {
+          if (!alcanza) { S.efecto('error'); return toast('No tienes monedas suficientes'); }
+          if (J.seguirCazadora(perfil, CZ, P)) { guardar(); cerrarCapa(); pintarHud(); }
+        }, 'principal') : el('p', { class: 'nota', text: 'Ya has usado la segunda oportunidad de esta partida.' }),
+        boton('Terminar partida', 'btn-terminar-cazadora', () => ir('cazadora')))), () => ir('cazadora'));
   }
 
   // ---------- tienda (0.2.3: «Globales» y «De cada mundo», agrupadas por mundo) ----------
@@ -449,7 +597,7 @@
   const COMO_RELIQUIA = { cohete_h: 'grupo de 5', bomba: 'grupo de 7', disco: 'grupo de 9 o más' };
   function ayudas(m) {
     const fila = (ico, nombre, texto, extra) => el('div', { class: 'ayuda-fila panel' }, ico, el('div', { class: 'art-texto' }, el('b', { text: nombre }), el('small', { text: texto }), extra ? el('small', { class: 'ayuda-extra', text: extra }) : null));
-    const cont = [el('h2', { class: 'tienda-titulo', id: 'ayudas-globales', text: 'Globales' }), el('p', { class: 'nota centro', text: 'Sirven en todos los mundos. No gastan movimiento, pero si usas cualquier ayuda el nivel da como mucho 1 hueso.' }),
+    const cont = [el('h2', { class: 'tienda-titulo', id: 'ayudas-globales', text: 'Globales' }), el('p', { class: 'nota centro', text: 'Sirven en todos los mundos. No gastan movimiento, pero si usas 3 ayudas o más en una partida (aunque repitas la misma) el nivel da solo 1 hueso.' }),
       ...J.COMUNES.map(id => fila(icoHab(id), J.HABILIDADES[id].nombre, J.AYUDA[id], 'Precio en la tienda: ' + J.HABILIDADES[id].precio + ' monedas'))];
     for (const M of J.MUNDOS) {
       const rel = (A.reliquias && A.reliquias[M.id]) || A.especiales;
@@ -495,12 +643,36 @@
           el('b', { text: si ? S.nombre : '???' }), el('small', { text: si ? (J.EPOCAS.find(e => e.id === S.id) || {}).nombre : S.como }));
       }))));
   }
+  // ---------- 0.2.7 · Guardar y cargar partida en archivo .json (kk-partida-archivo) ----------
+  const PA = g.KKPartidaArchivo ? g.KKPartidaArchivo.crear({ app: 'peakyblast', nombreApp: 'Peaky Blast', formato: 3, prefijo: 'peaky-blast-partida',
+    validar: d => J.validarPerfil(d) ? null : 'no es una partida de Peaky Blast', version: () => (g.KK_VERSION || {}).versionName || '' }) : null;
+  async function guardarArchivo() {
+    if (!PA) return toast('No disponible');
+    try { const r = await PA.exportar(JSON.parse(JSON.stringify(perfil)));
+      toast(r.estado === 'CANCELADO' ? 'Guardado cancelado' : r.estado === 'COMPARTIDO' ? 'Partida compartida: ' + r.nombre : 'Partida guardada en ' + (r.carpeta || 'Descargas') + ': ' + r.nombre, 3200);
+    } catch (e) { S.efecto('error'); toast('No se ha podido guardar la partida'); }
+  }
+  async function cargarArchivo() {
+    if (!PA) return toast('No disponible');
+    let f = null; try { f = await PA.elegir(); } catch (_) { S.efecto('error'); return toast('No se ha podido abrir el archivo'); }
+    if (!f) return;
+    const r = await PA.leer(f);
+    if (!r.ok || !J.validarPerfil(r.datos)) { S.efecto('error'); return toast('Ese archivo no es una partida válida de Peaky Blast', 3000); }
+    const d = r.datos, huesos = J.huesosTotales(d), niveles = Object.keys(d.niveles || {}).length;
+    abrirCapa(el('div', { id: 'confirmar-carga' }, el('h2', { text: '¿Cargar esta partida?' }),
+      el('p', { text: 'El archivo tiene ' + (d.monedas || 0) + ' monedas, ' + huesos + ' huesos y ' + niveles + ' niveles jugados' + (r.info && r.info.fecha ? ' (guardado el ' + new Date(r.info.fecha).toLocaleDateString('es-ES') + ')' : '') + '.' }),
+      el('p', { class: 'nota', text: 'Sustituirá la partida de este dispositivo: ' + perfil.monedas + ' monedas, ' + J.huesosTotales(perfil) + ' huesos y ' + Object.keys(perfil.niveles).length + ' niveles jugados.' }),
+      el('div', { class: 'botones' }, boton('Cancelar', 'btn-cancelar-carga', cerrarCapa), boton('Cargar', 'btn-confirmar-carga', async () => {
+        perfil = J.migrar(d); await guardar(); S.configurar(perfil.ajustes); cerrarCapa(); ir('inicio'); toast('Partida cargada'); }, 'principal'))));
+  }
   // ---------- ajustes ----------
   function filaAjuste(id, texto, clave) { return el('label', { class: 'ajuste panel' }, el('span', { text: texto }),
       el('input', { type: 'checkbox', id, checked: perfil.ajustes[clave], onchange: e => { perfil.ajustes[clave] = e.target.checked; S.configurar(perfil.ajustes); guardar(); } })); }
   function ajustes(m) {
     const fila = filaAjuste;
     m.append(cabecera('Ajustes', () => ir('inicio')), el('div', { class: 'ajustes-lista' }, fila('aj-sonido', 'Efectos de sonido', 'sonido'), fila('aj-musica', 'Música', 'musica'),
+      el('div', { class: 'ajustes-archivo panel', id: 'ajustes-archivo' }, el('b', { text: 'Pasar la partida a otro dispositivo' }), el('p', { class: 'nota', text: 'Guarda tu partida en un archivo y cárgala en la app, en la web o en otro móvil.' }),
+        el('div', { class: 'botones' }, boton('Guardar partida', 'btn-guardar-partida', guardarArchivo, 'secundario'), boton('Cargar partida', 'btn-cargar-partida', cargarArchivo, 'secundario'))),
       el('p', { class: 'nota', text: 'Vidas ilimitadas, sin anuncios y sin pagos. Tu partida se guarda sola en este dispositivo.' }),
       boton('Borrar progreso', 'btn-borrar', () => abrirCapa(el('div', {}, el('h2', { text: '¿Borrar todo el progreso?' }), el('p', { text: 'Se pierden huesos, monedas y habilidades.' }),
         el('div', { class: 'botones' }, boton('Cancelar', 'btn-cancelar', cerrarCapa), boton('Borrar', 'btn-confirmar-borrar', () => { perfil = J.perfilNuevo(); guardar(); ir('inicio'); toast('Progreso borrado'); }, 'peligro')))), 'secundario')));
@@ -529,7 +701,7 @@
     if (capaAbierta) { const f = capaAbierta; f(); return true; }
     if (pantalla === 'nivel') { if (P && P.estado === 'ganada' && enFinal) { saltarFinal = true; return true; } pausa(); return true; }
     if (pantalla === 'inicio') return false;
-    ir(pantalla === 'mapa' ? 'mundos' : pantalla === 'mundos' || pantalla === 'ayudas' || pantalla === 'stickers' || pantalla === 'arbol' ? 'inicio' : pantalla === 'tienda' || pantalla === 'ajustes' || pantalla === 'acerca' ? 'inicio' : 'mapa'); return true;
+    ir(pantalla === 'mapa' ? 'mundos' : pantalla === 'mundos' || pantalla === 'ayudas' || pantalla === 'stickers' || pantalla === 'arbol' ? 'inicio' : pantalla === 'tienda' || pantalla === 'ajustes' || pantalla === 'acerca' || pantalla === 'cazadora' ? 'inicio' : 'mapa'); return true;
   };
   g.PBPausaSistema = si => S.fondo(si);
   if (g.KKAudioFondo) g.KKAudioFondo.vigilar({ alPausar: () => S.fondo(true), alVolver: () => S.fondo(false) });

@@ -136,7 +136,7 @@
   function crearPartida(N, semilla, opc = {}) {
     const az = AZ().crear(semilla !== undefined && semilla !== null ? semilla : N.semilla);
     const T = TB.crear({ ancho: N.ancho, alto: N.alto, colores: N.colores, azar: az, piedras: N.piedras, hielos: N.hielos, cadenas: N.cadenas, arena: N.arena });
-    const P = { N, T, movimientos: N.movimientos, usados: 0, puntos: 0, puntosFinal: 0, movFin: null, ayudas: false, estado: 'jugando', jefe: N.jefe ? crearJefe(N.jefe) : null,
+    const P = { N, T, movimientos: N.movimientos, usados: 0, puntos: 0, puntosFinal: 0, movFin: null, ayudas: false, usosAyuda: 0, estado: 'jugando', jefe: N.jefe ? crearJefe(N.jefe) : null,
       objetivos: N.objetivos.map(o => ({ ...o, falta: o.cantidad || 0 })), arbol: (opc.arbol || []).slice(), arenaCont: 0, racha: 0, furia: false, segundaUsada: false, buenOjoUsado: false };
     if (tiene(P, 'merienda')) P.movimientos++;
     // Reto con árbol: con las mejoras más fuertes (Merienda, Cola explosiva, Segunda oportunidad) los niveles normales piden un poco más (+5 % cada una)
@@ -244,18 +244,18 @@
     else if (tipo === 'escudo') { P.T.escudo = 3; ev = { R: null, escudo: true }; }
     else if (['lanza', 'hoguera', 'estampida', 'rayo', 'catapulta', 'ola'].includes(tipo)) { const R = TB.usarHabilidad(P.T, tipo, x, y); ev = R ? anotar(P, R, false) : null; }
     else if (tipo === 'pintura') ev = TB.pintar(P.T, x, y, extra) ? { R: null, pintado: true } : null;
-    if (ev) P.ayudas = true;
+    if (ev) { P.ayudas = true; P.usosAyuda = (P.usosAyuda || 0) + 1; }
     return ev;
   }
-  function sumarMovimientos(P, n) { P.movimientos += n; P.ayudas = true; if (P.estado === 'perdida') P.estado = 'jugando'; }
-  /* Estrellas (0.2.2): 1 si se gana con menos de 3 movimientos sobrantes o con ayudas; 2 sin ayudas y con 3+ sobrantes;
-     3 si además la PUNTUACIÓN TOTAL de la partida (0.2.6: partida + bonus final) llega a la marca del nivel.
-     Calcular después del final (terminarFinal). */
+  function sumarMovimientos(P, n) { P.movimientos += n; P.ayudas = true; P.usosAyuda = (P.usosAyuda || 0) + 1; if (P.estado === 'perdida') P.estado = 'jugando'; }
+  /* Estrellas (0.2.7): independientes. 1 por ganar; +1 si sobran 3 movimientos o más; +1 si la PUNTUACIÓN TOTAL (partida + bonus final)
+     llega a la marca del nivel (la rebajada en la 0.2.6). Con 3 usos de ayudas o más en la partida (usos totales, aunque se repita la misma
+     ayuda o se compren movimientos) se queda en 1; con menos usos no penaliza. Calcular después del final (terminarFinal). */
   function estrellas(P) {
     if (P.estado !== 'ganada') return 0;
+    if ((P.usosAyuda || 0) >= 3) return 1;
     const sobran = P.movFin != null ? P.movFin : P.movimientos;
-    if (P.ayudas || sobran < 3) return 1;
-    return P.puntos >= (P.N.marca3 || Infinity) ? 3 : 2;
+    return 1 + (sobran >= 3 ? 1 : 0) + (P.puntos >= (P.N.marca3 || Infinity) ? 1 : 0);
   }
 
   /* Progreso guardado (un objeto JSON en IndexedDB). Formato 3:
@@ -268,12 +268,14 @@
     { id: 'lanza', cantidad: 3, precio: 200 }, { id: 'hoguera', cantidad: 3, precio: 250 }, { id: 'estampida', cantidad: 3, precio: 280 }, { id: 'pintura', cantidad: 3, precio: 180 }, { id: 'rayo', cantidad: 3, precio: 250 }, { id: 'catapulta', cantidad: 3, precio: 300 }, { id: 'ola', cantidad: 3, precio: 280 }, { id: 'escudo', cantidad: 3, precio: 320 }
   ];
   const MOVS_EXTRA = { cantidad: 5, precio: 80 };
-  function perfilNuevo() { return { formato: 3, monedas: 100, niveles: {}, desbloqueadas: [], potenciadores: { martillo: 2, bomba: 1, barajar: 2, lanza: 0, hoguera: 0, estampida: 0, pintura: 0, rayo: 0, catapulta: 0, ola: 0, escudo: 0 }, stickers: ['prehistoria'], arbol: { aprendidas: [], gastado: 0, mimos: 0 }, ajustes: { sonido: true, musica: true, modo: 'normal' }, stats: { partidas: 0, victorias: 0 } }; }
+  function perfilNuevo() { return { formato: 3, monedas: 100, niveles: {}, desbloqueadas: [], potenciadores: { martillo: 2, bomba: 1, barajar: 2, lanza: 0, hoguera: 0, estampida: 0, pintura: 0, rayo: 0, catapulta: 0, ola: 0, escudo: 0 }, stickers: ['prehistoria'], arbol: { aprendidas: [], gastado: 0, mimos: 0 }, ajustes: { sonido: true, musica: true, modo: 'normal' }, stats: { partidas: 0, victorias: 0 }, chuches: 0, cazadora: { seleccion: [], recordNivel: 0, recordPuntos: 0, stickers: [] } }; }
   function validarPerfil(p) { return !!p && typeof p === 'object' && [1, 2, 3].includes(p.formato) && typeof p.monedas === 'number' && p.niveles && typeof p.niveles === 'object' && p.potenciadores && p.ajustes; }
   // Migra 0.1/0.2/0.2.1 → formato 3 sin perder nada (los récords antiguos pasan al modo normal) y regala las habilidades ya ganadas
   function migrar(p) {
     const b = perfilNuevo(); if (!validarPerfil(p)) return b;
     const q = { ...b, ...p, formato: 3, desbloqueadas: Array.isArray(p.desbloqueadas) ? p.desbloqueadas.slice() : [], stickers: Array.isArray(p.stickers) ? p.stickers.slice() : ['prehistoria'], potenciadores: { ...b.potenciadores, ...p.potenciadores }, ajustes: { ...b.ajustes, ...p.ajustes }, stats: { ...b.stats, ...(p.stats || {}) }, arbol: { ...b.arbol, ...(p.arbol || {}), aprendidas: (p.arbol && Array.isArray(p.arbol.aprendidas)) ? p.arbol.aprendidas.slice() : [] } };
+    q.chuches = typeof p.chuches === 'number' && p.chuches >= 0 ? p.chuches : 0;
+    q.cazadora = { ...b.cazadora, ...(p.cazadora || {}), seleccion: (p.cazadora && Array.isArray(p.cazadora.seleccion)) ? p.cazadora.seleccion.slice() : [], stickers: (p.cazadora && Array.isArray(p.cazadora.stickers)) ? p.cazadora.stickers.slice() : [] };
     revisarDesbloqueos(q); revisarStickers(q); return q;
   }
   const claveNivel = (m, n) => m + '-' + n;
@@ -365,8 +367,66 @@
   }
   const totalEstrellas = (perfil, mundo) => Object.keys(perfil.niveles).reduce((s, k) => { const [m, n] = k.split('-').map(Number); return (mundo && m !== mundo) ? s : s + estrellasNivel(perfil, m, n); }, 0);
 
+  /* ===== 0.2.7 · Cazadora de chuches (modo infinito) =====
+     Se abre al vencer al jefe final de Grecia y Roma (mundo 3). 3 ayudas elegidas de las desbloqueadas en la historia, 1 uso de cada una al empezar
+     y +1 uso de una de ellas cada 3 niveles. Niveles encadenados: los movimientos sobrantes pasan al siguiente. Jefe cada 10 niveles.
+     Fondo, bloques y obstáculos rotan de mundo cada 10 niveles, solo entre mundos abiertos. Una sola dificultad. */
+  const CAZ = { precioSeguir: 150, movsSeguir: 3, chuchesNivel: 1, chuchesJefe: 5 };
+  const cazadoraDesbloqueada = perfil => mundoDesbloqueado(perfil, 4);
+  const ayudasCazadora = perfil => COMUNES.concat(MUNDOS.flatMap(M => M.habilidades).filter(id => (perfil.desbloqueadas || []).includes(id) && habilidadDesbloqueada(perfil, id)));
+  const seleccionValida = (perfil, sel) => Array.isArray(sel) && sel.length === 3 && new Set(sel).size === 3 && sel.every(id => ayudasCazadora(perfil).includes(id));
+  function guardarSeleccion(perfil, sel) { if (!seleccionValida(perfil, sel)) return false; perfil.cazadora = perfil.cazadora || {}; perfil.cazadora.seleccion = sel.slice(); return true; }
+  const mundosCazadora = perfil => MUNDOS.filter(M => mundoDesbloqueado(perfil, M.id)).map(M => M.id);
+  const mundoDeNivelCaz = (C, k) => { const ms = C.mundos; return ms[Math.floor((k - 1) / 10) % ms.length]; };
+  function nivelCazadora(C, k) {
+    const mundo = mundoDeNivelCaz(C, k), az = AZ().crear(C.semilla + '-n' + k);
+    const d = Math.min(1, (k - 1) / 120);
+    if (k % 10 === 0) {
+      const posibles = C.mundos.flatMap(m => Object.values(MUNDOS.find(x => x.id === m).jefes));
+      const jefe = posibles[az.entero(0, posibles.length - 1)], J0 = JEFES[jefe], Mj = MUNDOS.find(x => Object.values(x.jefes).includes(jefe));
+      const ncol = k < 30 ? 5 : 6, colores = ORDEN_COLORES.slice(0, ncol); if (!colores.includes(J0.debil)) colores[colores.length - 1] = J0.debil;
+      const N = { cazadora: true, nivelCaz: k, mundo: Mj.id, n: k, id: 'caz-' + k, modo: 'normal', ancho: 8, alto: 9, colores, semilla: C.semilla + '-n' + k, piedras: [], jefe, obstaculo: Mj.obstaculo.id,
+        movimientos: Math.round(DIF.jefeMov[jefe] * 0.85), objetivos: [{ tipo: 'jefe', jefe }], pv: Math.round(J0.pv * (0.8 + 0.06 * (k / 10 - 1)) * (J0.mini ? 1 : 0.9)) };
+      N.movBase = N.movimientos; N.marca3 = Infinity; return N;
+    }
+    let base = 1 + Math.floor(az.siguiente() * 22) + Math.floor(d * 14); if (base === 25) base = 24;
+    const N = generarNivel(mundo, Math.min(48, base), 'normal');
+    N.cazadora = true; N.nivelCaz = k; N.n = k; N.id = 'caz-' + k; N.semilla = C.semilla + '-n' + k;
+    N.movimientos = Math.max(9, Math.round(N.movimientos * (0.8 - 0.12 * d)));
+    for (const o of N.objetivos) if (o.cantidad) o.cantidad = Math.max(8, Math.round(o.cantidad * (0.7 + 0.25 * d) / 5) * 5);
+    N.movBase = N.movimientos; N.marca3 = Infinity; return N;
+  }
+  function crearCazadora(perfil, semilla) {
+    const sel = (perfil.cazadora && perfil.cazadora.seleccion) || [];
+    const C = { sel: sel.slice(), mundos: mundosCazadora(perfil), semilla: String(semilla != null ? semilla : Date.now()), nivel: 1, puntos: 0, chuches: 0, superados: 0,
+      stock: {}, seguida: false, terminada: false, arbol: arbolDe(perfil), sobran: 0 };
+    for (const id of sel) C.stock[id] = 1;
+    C.N = nivelCazadora(C, 1); return C;
+  }
+  function crearPartidaCazadora(C, sobran = 0) {
+    const P = crearPartida(C.N, C.N.semilla, { arbol: C.arbol });
+    if (P.jefe) { P.jefe.pv = P.jefe.pvMax = C.N.pv; P.objetivos[0].falta = C.N.pv; }
+    P.movimientos += sobran; P.cazadora = C; return P;
+  }
+  function ganarNivelCazadora(perfil, C, P) {
+    const jefe = !!P.jefe, ch = jefe ? CAZ.chuchesJefe : CAZ.chuchesNivel;
+    C.puntos += P.puntos; C.chuches += ch; C.superados = C.N.nivelCaz; C.sobran = P.movFin != null ? P.movFin : P.movimientos;
+    perfil.chuches = (perfil.chuches || 0) + ch;
+    const cz = perfil.cazadora || (perfil.cazadora = { seleccion: [], recordNivel: 0, recordPuntos: 0, stickers: [] });
+    const recNivel = C.superados > (cz.recordNivel || 0), recPuntos = C.puntos > (cz.recordPuntos || 0);
+    if (recNivel) cz.recordNivel = C.superados; if (recPuntos) cz.recordPuntos = C.puntos;
+    cz.stickers = cz.stickers || []; const nuevos = [];
+    for (const n of [50, 100]) if (C.superados >= n && !cz.stickers.includes('cazadora-' + n)) { cz.stickers.push('cazadora-' + n); nuevos.push(n); }
+    return { chuches: ch, jefe, recNivel, recPuntos, stickers: nuevos, elegirExtra: C.superados % 3 === 0, sobran: C.sobran };
+  }
+  function darUsoExtra(C, id) { if (!C.sel.includes(id)) return false; C.stock[id] = (C.stock[id] || 0) + 1; return true; }
+  function siguienteNivelCazadora(C) { C.nivel = C.superados + 1; C.N = nivelCazadora(C, C.nivel); return crearPartidaCazadora(C, C.sobran || 0); }
+  function puedeSeguirCazadora(perfil, C) { return !C.seguida && perfil.monedas >= CAZ.precioSeguir; }
+  function seguirCazadora(perfil, C, P) { if (C.seguida || perfil.monedas < CAZ.precioSeguir || P.estado !== 'perdida') return false; perfil.monedas -= CAZ.precioSeguir; C.seguida = true; P.movimientos += CAZ.movsSeguir; P.estado = 'jugando'; return true; }
+  function usarAyudaCazadora(C, P, id, x, y, extra) { if (!(C.stock[id] > 0)) return null; const antes = P.usosAyuda; const ev = usarPotenciador(P, id, x, y, extra); P.usosAyuda = antes; if (ev) C.stock[id]--; return ev; }
+
   const API = { ARBOL, PRECIOS_ARBOL, REINICIO_ARBOL, casillaArbol, huesosTotales, huesosSaldo, estadoCasilla, aprender, reiniciarArbol, arbolDe, tiene, STICKERS, stickerGanado, revisarStickers, AYUDA, nivelGlobal, DIF, MODOS, EPOCAS, HABILIDADES, COMUNES, marcarSuperado, PUNTOS, puntosDe, deslizar, pasoFinal, terminarFinal, COLORES, ORDEN_COLORES, JEFES, MUNDOS, DANIO, POTENCIADORES, TIENDA, MOVS_EXTRA, multGrupo,
-    monedasBase, generarNivel, nivelesDe, crearJefe, danioJefe, crearPartida, tocar, usarPotenciador, sumarMovimientos, estrellas,
+    CAZ, cazadoraDesbloqueada, ayudasCazadora, seleccionValida, guardarSeleccion, mundosCazadora, nivelCazadora, crearCazadora, crearPartidaCazadora, ganarNivelCazadora, darUsoExtra, siguienteNivelCazadora, puedeSeguirCazadora, seguirCazadora, usarAyudaCazadora, monedasBase, generarNivel, nivelesDe, crearJefe, danioJefe, crearPartida, tocar, usarPotenciador, sumarMovimientos, estrellas,
     perfilNuevo, validarPerfil, migrar, claveNivel, registro, estrellasNivel, superado, mundoDesbloqueado, mundoActual, nivelDesbloqueado, nivelActual,
     habilidadDesbloqueada, revisarDesbloqueos, habilidadesDe, aplicarResultado, comprar, gastarPotenciador, totalEstrellas };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else g.PBJuego = API;
