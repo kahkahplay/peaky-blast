@@ -19,8 +19,18 @@
     minotauro: { id: 'minotauro', nombre: 'El Minotauro', mini: true, pv: 4950, debil: 'verde', ataqueCada: 4, piedras: 4, fase2: { ataqueCada: 3, piedras: 5 } },
     hidra: { id: 'hidra', nombre: 'La Hidra', mini: false, pv: 4000, debil: 'amarillo', ataqueCada: 4, piedras: 5, fase2: { ataqueCada: 3, piedras: 7 } },
     draugr: { id: 'draugr', nombre: 'El Draugr', mini: true, pv: 4250, debil: 'rojo', ataqueCada: 4, piedras: 4, fase2: { ataqueCada: 3, piedras: 5 } },
-    kraken: { id: 'kraken', nombre: 'El Kraken', mini: false, pv: 3400, debil: 'naranja', ataqueCada: 4, piedras: 5, fase2: { ataqueCada: 3, piedras: 7 } }
+    kraken: { id: 'kraken', nombre: 'El Kraken', mini: false, pv: 3400, debil: 'naranja', ataqueCada: 4, piedras: 5, fase2: { ataqueCada: 3, piedras: 7 } },
+    // 0.2.9: cada jefe nuevo tiene su propio ataque (ver ataqueJefe)
+    caballero: { id: 'caballero', nombre: 'El Caballero negro', mini: true, pv: 4550, debil: 'azul', ataqueCada: 4, piedras: 4, fase2: { ataqueCada: 3, piedras: 5 }, ataque: 'embestida' },
+    dragon: { id: 'dragon', nombre: 'El Dragón', mini: false, pv: 3350, debil: 'naranja', ataqueCada: 4, piedras: 4, fase2: { ataqueCada: 3, piedras: 5 }, ataque: 'fuego' },
+    ninja: { id: 'ninja', nombre: 'El Ninja sombra', mini: true, pv: 4100, debil: 'morado', ataqueCada: 4, piedras: 4, fase2: { ataqueCada: 3, piedras: 5 }, ataque: 'sello' },
+    oni: { id: 'oni', nombre: 'El Oni', mini: false, pv: 3750, debil: 'rojo', ataqueCada: 4, piedras: 4, fase2: { ataqueCada: 3, piedras: 6 }, ataque: 'terremoto' },
+    calavera: { id: 'calavera', nombre: 'El Capitán Calavera', mini: true, pv: 4850, debil: 'amarillo', ataqueCada: 4, piedras: 4, fase2: { ataqueCada: 3, piedras: 5 }, ataque: 'cofres' },
+    barco: { id: 'barco', nombre: 'El Barco fantasma', mini: false, pv: 4000, debil: 'verde', ataqueCada: 4, piedras: 4, fase2: { ataqueCada: 3, piedras: 6 }, ataque: 'andanada' }
   };
+  // Texto del ataque de cada jefe (para el aviso de la interfaz)
+  const ATAQUES = { piedra: 'convierte cubos en piedra', hielo: 'congela cubos', embestida: 'embiste y levanta una fila de barricadas', fuego: 'escupe fuego: brasas de 2 golpes',
+    sello: 'sella cubos con su color', terremoto: 'da un pisotón: sella cubos y mueve una fila', cofres: 'tira cofres al tablero', andanada: 'dispara una andanada: cofres en una columna y una ola mueve una fila' };
   /* Mundos: obstáculo (piedra/arenisca: misma lógica, 1 o 2 golpes), nombres de las reliquias (la lógica no cambia),
      habilidades propias y ajuste de dificultad sobre DIF (Egipto algo más difícil). */
   const MUNDOS = [
@@ -39,15 +49,38 @@
     { id: 4, nombre: 'Vikingos', niveles: 50, jefes: { 25: 'draugr', 50: 'kraken' }, tiras: ['tira_fiordo', 'tira_bosque_nevado', 'tira_aldea_vikinga'],
       obstaculo: { id: 'hielo', nombre: 'hielo', plural: 'cubos helados' },
       reliquias: { cohete_h: 'Hacha arrojadiza', cohete_v: 'Hacha arrojadiza', bomba: 'Cuerno de guerra', disco: 'Runa de Odín' },
-      habilidades: ['ola', 'escudo'], premios: [250, 500], ajuste: { mov: 0, obj: 0.97, piedras: -4, colores5: -1, colores6: -3, dobles: 0, dMin: 0.3, movInicio: -1 } }
+      habilidades: ['ola', 'escudo'], premios: [250, 500], ajuste: { mov: 0, obj: 0.97, piedras: -4, colores5: -1, colores6: -3, dobles: 0, dMin: 0.3, movInicio: -1 } },
+    /* 0.2.9 · mundos 5, 6 y 7. Su mecánica crece a lo largo del mundo (más murallas, más sellos, marea más seguida) y van variando los objetivos
+       (crear reliquias y combinar reliquias, además de colores y obstáculos). */
+    { id: 5, nombre: 'Edad Media', niveles: 50, jefes: { 25: 'caballero', 50: 'dragon' }, tiras: ['tira_castillo', 'tira_aldea_medieval', 'tira_bosque_torreon'],
+      obstaculo: { id: 'barricada', nombre: 'barricada', plural: 'barricadas' },
+      reliquias: { cohete_h: 'Ballesta', cohete_v: 'Ballesta', bomba: 'Caldero de aceite hirviendo', disco: 'Cáliz dorado' },
+      habilidades: ['ariete', 'flechas'], premios: [250, 500], murallas: { desde: 3, min: 1, max: 5, mov: 1 }, objetivosExtra: { desde: 8 },
+      ajuste: { mov: 0, obj: 0.94, piedras: -6, colores5: -1, colores6: -3, dobles: 5, dMin: 0.32, movInicio: -1 } },
+    { id: 6, nombre: 'Japón feudal', niveles: 50, jefes: { 25: 'ninja', 50: 'oni' }, tiras: ['tira_templo_cerezos', 'tira_puente_rojo', 'tira_monte_fuji'],
+      obstaculo: { id: 'sello', nombre: 'sello', plural: 'cubos sellados' },
+      reliquias: { cohete_h: 'Katana', cohete_v: 'Katana', bomba: 'Farolillo explosivo', disco: 'Espejo sagrado' },
+      habilidades: ['samurai', 'kamikaze'], premios: [300, 600], objetivosExtra: { desde: 6 },
+      ajuste: { mov: 0, obj: 0.95, piedras: -5, colores5: -1, colores6: -3, dobles: 0, dMin: 0.34, movInicio: -1 } },
+    { id: 7, nombre: 'Piratas', niveles: 50, jefes: { 25: 'calavera', 50: 'barco' }, tiras: ['tira_isla_tesoro', 'tira_puerto_pirata', 'tira_cubierta_galeon'],
+      obstaculo: { id: 'cofre', nombre: 'cofre', plural: 'cofres' },
+      reliquias: { cohete_h: 'Sable', cohete_v: 'Sable', bomba: 'Barril de pólvora', disco: 'Brújula del tesoro' },
+      habilidades: ['canonazo', 'ancla'], premios: [300, 600], marea: { desde: 4, cada: [5, 4, 3], mov: 1 }, objetivosExtra: { desde: 6 },
+      ajuste: { mov: -1, obj: 1.1, piedras: -3, colores5: -1, colores6: -3, dobles: 0, dMin: 0.36, movInicio: 0 } }
   ];
+  // Textos de la mecánica de cada mundo (pre-nivel y «¿Qué hace cada ayuda?»)
+  const MECANICAS = { 2: 'Arena: si no la limpias, se extiende a una casilla vecina cada 3 movimientos.', 3: 'Cadenas: el cubo encadenado no se mueve; un grupo al lado o una reliquia rompe la cadena.',
+    4: 'Hielo: el cubo helado no se mueve; un grupo al lado lo agrieta y el segundo golpe lo libera. Una reliquia lo libera de una vez.',
+    5: 'Murallas: casillas de muralla que no caen y que ningún grupo, reliquia ni habilidad rompe. Solo el Ariete las agrieta (2 golpes la derriban). Debajo de una muralla los cubos nuevos aparecen en su sitio.',
+    6: 'Cubos sellados: el sello solo se rompe con un grupo de SU color al lado o con una reliquia o habilidad. Al romperse, el cubo queda libre.',
+    7: 'La marea: cada pocos movimientos una fila se desplaza un paso hacia un lado (la pieza del borde da la vuelta). Un turno antes se marca la fila y la dirección. El Ancla la para 3 turnos.' };
   // Peaky Stickers (0.2.3): un hueco por época del mapamundi; la cavernícola desde el principio y cada una al vencer al jefe final de su mundo
   const STICKERS = [];
   // Épocas del mapamundi (línea temporal). Solo las que tienen mundo están activas; el resto, «Próximamente»
   const EPOCAS = [
     { id: 'prehistoria', nombre: 'Prehistoria', mundo: 1 }, { id: 'egipto', nombre: 'Antiguo Egipto', mundo: 2 },
-    { id: 'grecia-roma', nombre: 'Grecia y Roma', mundo: 3 }, { id: 'vikingos', nombre: 'Vikingos', mundo: 4 }, { id: 'edad-media', nombre: 'Edad Media' },
-    { id: 'japon', nombre: 'Japón feudal' }, { id: 'piratas', nombre: 'Piratas del Caribe' }, { id: 'oeste', nombre: 'Salvaje Oeste' },
+    { id: 'grecia-roma', nombre: 'Grecia y Roma', mundo: 3 }, { id: 'vikingos', nombre: 'Vikingos', mundo: 4 }, { id: 'edad-media', nombre: 'Edad Media', mundo: 5 },
+    { id: 'japon', nombre: 'Japón feudal', mundo: 6 }, { id: 'piratas', nombre: 'Piratas del Caribe', mundo: 7 }, { id: 'oeste', nombre: 'Salvaje Oeste' },
     { id: 'industrial', nombre: 'Revolución industrial' }, { id: 'futuro', nombre: 'Futuro' }
   ];
   // Daño al jefe
@@ -59,7 +92,7 @@
 
   // Dificultad (modo DIFÍCIL = DIF tal cual; el normal da un 15 % más de movimientos, redondeando hacia arriba)
   const DIF = { colores5: 4, colores6: 34, movBase: 14, movBajada: -4, movPorColor: 2, piedrasDesde: 5, piedras2Desde: 41,
-    pedido: [0.5, 0.3], pedidoTope: 0.6, factorObj: [2, 2, 1.4], piedras: [6, 10, 12], jefeMov: { tigre: 24, mamut: 30, momia: 24, esfinge: 30, minotauro: 24, hidra: 30, draugr: 24, kraken: 30 }, movInicio: 3, dobleFactor: 0.25,
+    pedido: [0.5, 0.3], pedidoTope: 0.6, factorObj: [2, 2, 1.4], piedras: [6, 10, 12], jefeMov: { tigre: 24, mamut: 30, momia: 24, esfinge: 30, minotauro: 24, hidra: 30, draugr: 24, kraken: 30, caballero: 24, dragon: 30, ninja: 24, oni: 30, calavera: 24, barco: 30 }, movInicio: 3, dobleFactor: 0.25,
     marca3: 250 };   // 0.2.6: puntos de PARTIDA TOTAL por movimiento del difícil para la 3.ª estrella (≈ la mediana del jugador experto)
   const MODOS = { normal: { nombre: 'Normal', movimientos: 1.15, monedas: 1 }, dificil: { nombre: 'Difícil', movimientos: 1, monedas: 1.25 } };   // monedas ×1,25 como el oro del difícil de MvA
   const modoValido = m => m === 'normal' ? 'normal' : 'dificil';
@@ -88,21 +121,38 @@
       for (const c of elegidos) N.objetivos.push({ tipo: 'color', color: c, cantidad: Math.max(10, Math.round(total / 5) * 5) });
       if (n <= 5) N.movimientos += aj.movInicio != null ? aj.movInicio : DIF.movInicio;   // los primeros niveles, con margen extra (no sube lo pedido)
       if (n >= DIF.piedrasDesde) {   // desde piedras2Desde, obstáculos de 2 golpes (entero → agrietado)
-        const dobles = M.obstaculo.id !== 'hielo' && n >= DIF.piedras2Desde + (aj.dobles || 0);   // el hielo ya es de 2 golpes siempre
+        const dobles = M.obstaculo.id !== 'hielo' && M.obstaculo.id !== 'sello' && n >= DIF.piedras2Desde + (aj.dobles || 0);   // el hielo ya es de 2 golpes siempre
         const np0 = Math.round(DIF.piedras[0] + d * (DIF.piedras[1] - DIF.piedras[0])) + (n % 5 === 0 ? 1 : 0) + aj.piedras, np = dobles ? Math.max(3, Math.round(np0 * DIF.dobleFactor)) : Math.min(DIF.piedras[2] + aj.piedras, np0);
         const usados = new Set();
         while (N.piedras.length < np) { const x = az.entero(0, 7), y = az.entero(4, 8), k = x + ',' + y; if (!usados.has(k)) { usados.add(k); N.piedras.push(dobles ? [x, y, 2] : [x, y]); } }
         N.objetivos.push({ tipo: 'piedra', cantidad: np });
         if (M.obstaculo.id === 'hielo') { N.hielos = N.piedras.map(([x, y]) => [x, y]); N.piedras = []; }   // Vikingos: cubos helados en vez de piedras
+        if (M.obstaculo.id === 'sello') { N.sellos = N.piedras.map(([x, y]) => [x, y]); N.piedras = []; }   // 0.2.9 Japón: cubos sellados en vez de piedras
+      }
+      // 0.2.9: objetivos nuevos en los mundos 5-7 (sustituyen al último color): crear reliquias o combinar dos reliquias
+      if (M.objetivosExtra && n >= M.objetivosExtra.desde && nObj >= 2) {
+        const i = N.objetivos.map(o => o.tipo).lastIndexOf('color'), ciclo = n % 4;
+        if (i >= 0 && ciclo === 1) N.objetivos[i] = { tipo: 'reliquia', cantidad: 2 + Math.floor(d * 3) };
+        else if (i >= 0 && ciclo === 3 && n >= M.objetivosExtra.desde + 6) N.objetivos[i] = { tipo: 'combo', cantidad: d < 0.6 ? 1 : 2 };
       }
       // 0.2.5: arena de Egipto (se extiende si no se limpia) y cadenas de Grecia, en parte de los niveles y cada vez más
-      const ocupado = new Set(N.piedras.concat(N.hielos || []).map(([x, y]) => x + ',' + y));
+      const ocupado = new Set(N.piedras.concat(N.hielos || [], N.sellos || []).map(([x, y]) => x + ',' + y));
       const sitio = (y0, y1) => { for (let t = 0; t < 40; t++) { const x = az.entero(0, 7), y = az.entero(y0, y1), k = x + ',' + y; if (!ocupado.has(k)) { ocupado.add(k); return [x, y]; } } return null; };
       if (M.arena && n >= M.arena.desde && (n % 2 === 0 || n >= 30)) {
         N.arena = []; const na = 1 + Math.floor(d * 3);
         for (let i = 0; i < na; i++) { const p = sitio(2, 6); if (p) N.arena.push([p[0], p[1], 2]); }
         N.arenaCada = M.arena.cada; N.movimientos += M.arena.mov || 0;
       }
+      // 0.2.9 Edad Media: murallas fijas, cada vez más (1 → 6). Nunca en la fila de abajo, nunca juntas en horizontal ni encima de un obstáculo
+      if (M.murallas && n >= M.murallas.desde) {
+        N.muros = []; const nm = Math.round(M.murallas.min + d * (M.murallas.max - M.murallas.min)), usadosM = new Set();
+        for (let t = 0; t < 80 && N.muros.length < nm; t++) { const x = az.entero(0, 7), y = az.entero(1, 7), k = x + ',' + y;
+          if (ocupado.has(k) || usadosM.has((x - 1) + ',' + y) || usadosM.has((x + 1) + ',' + y) || usadosM.has(x + ',' + (y - 1)) || usadosM.has(x + ',' + (y + 1))) continue;
+          ocupado.add(k); usadosM.add(k); N.muros.push([x, y, 2]); }
+        N.movimientos += M.murallas.mov || 0;
+      }
+      // 0.2.9 Piratas: la marea mueve una fila cada N movimientos (5 → 4 → 3 a lo largo del mundo)
+      if (M.marea && n >= M.marea.desde) { N.marea = { cada: M.marea.cada[n < 20 ? 0 : n < 38 ? 1 : 2] }; N.movimientos += M.marea.mov || 0; }
       if (M.cadenas && n >= M.cadenas.desde && (n % 2 === 1 || n >= 35)) {
         N.cadenas = []; const nc = 2 + Math.floor(d * 5);
         for (let i = 0; i < nc; i++) { const p = sitio(0, 8); if (p) N.cadenas.push(p); }
@@ -135,9 +185,14 @@
   const tiene = (P, id) => !!P.arbol && P.arbol.includes(id);
   function crearPartida(N, semilla, opc = {}) {
     const az = AZ().crear(semilla !== undefined && semilla !== null ? semilla : N.semilla);
-    const T = TB.crear({ ancho: N.ancho, alto: N.alto, colores: N.colores, azar: az, piedras: N.piedras, hielos: N.hielos, cadenas: N.cadenas, arena: N.arena });
+    const T = TB.crear({ ancho: N.ancho, alto: N.alto, colores: N.colores, azar: az, piedras: N.piedras, hielos: N.hielos, cadenas: N.cadenas, arena: N.arena, sellos: N.sellos, muros: N.muros });
     const P = { N, T, movimientos: N.movimientos, usados: 0, puntos: 0, puntosFinal: 0, movFin: null, ayudas: false, usosAyuda: 0, estado: 'jugando', jefe: N.jefe ? crearJefe(N.jefe) : null,
-      objetivos: N.objetivos.map(o => ({ ...o, falta: o.cantidad || 0 })), arbol: (opc.arbol || []).slice(), arenaCont: 0, racha: 0, furia: false, segundaUsada: false, buenOjoUsado: false };
+      objetivos: N.objetivos.map(o => ({ ...o, falta: o.cantidad || 0 })), arbol: (opc.arbol || []).slice(), arenaCont: 0, racha: 0, furia: false, segundaUsada: false, buenOjoUsado: false,
+      mejoras: { ...(opc.mejoras || {}) }, ladridoCarga: 0, mareaCont: 0, mareaParada: 0, mareaProx: null, mareaAviso: null };
+    // 0.2.9: azar propio para el Pelaje duro y la marea (no cambia el tablero que sale con la misma semilla)
+    const sem = String(semilla !== undefined && semilla !== null ? semilla : N.semilla);
+    P.azPelaje = AZ().crear(sem + '-pelaje'); P.azMarea = AZ().crear(sem + '-marea');
+    if (N.marea) { P.mareaProx = elegirMarea(P); P.mareaAviso = N.marea.cada <= 1 ? P.mareaProx : null; }
     if (tiene(P, 'merienda')) P.movimientos++;
     // Reto con árbol: con las mejoras más fuertes (Merienda, Cola explosiva, Segunda oportunidad) los niveles normales piden un poco más (+5 % cada una)
     const fuertes = ['merienda', 'cola_explosiva', 'segunda_oportunidad'].filter(id => tiene(P, id)).length;
@@ -147,14 +202,49 @@
     if (tiene(P, 'rastreadora')) TB.activarProximos(T);
     return P;
   }
+  const elegirMarea = P => ({ y: Math.floor(P.azMarea.siguiente() * P.T.h), dir: P.azMarea.siguiente() < 0.5 ? -1 : 1 });
+  // 0.2.9 · Mejoras de Peaky (se suben del nivel 1 al 5 con huesos)
+  const PRECIOS_MEJORA = [20, 40, 70, 110, 160];
+  const LADRIDO_SONICO = [{ cada: 60, cubos: 3 }, { cada: 55, cubos: 4 }, { cada: 50, cubos: 6 }, { cada: 45, cubos: 7, jefe: true }, { cada: 40, cubos: 8, jefe: true }];
+  const PELAJE_DURO = [0.15, 0.25, 0.35, 0.45, 0.6];
+  const MEJORAS = [
+    { id: 'ladrido_sonico', nombre: 'Ladrido sónico', texto: 'Una barra se llena al romper cubos; al llenarse, Peaky ladra y rompe cubos al azar (nunca murallas).',
+      niveles: LADRIDO_SONICO.map(l => l.cubos + ' cubos cada ' + l.cada + ' piezas' + (l.jefe ? ' y también daña al jefe' : '')) },
+    { id: 'pelaje_duro', nombre: 'Pelaje duro', texto: 'Cada ataque de un jefe puede fallar: Peaky se sacude y sale «¡Fallo!».',
+      niveles: PELAJE_DURO.map(q => Math.round(q * 100) + ' % de que falle cada ataque de un jefe') }
+  ];
+  const nivelMejora = (P, id) => Math.max(0, Math.min(5, (P.mejoras && P.mejoras[id]) || 0));
+  // Ataque del jefe: cada jefe tiene el suyo (los de los mundos 1-4 convierten cubos en piedra o hielo)
+  function ataqueJefe(P, J) {
+    const T = P.T, n = J.piedras;
+    let out;
+    if (J.ataque === 'embestida') out = TB.petrificar(T, n, 'piedra', { fila: true });
+    else if (J.ataque === 'fuego') out = TB.petrificar(T, n, 'piedra2');
+    else if (J.ataque === 'sello') out = TB.petrificar(T, n, 'sello');
+    else if (J.ataque === 'terremoto') { out = TB.petrificar(T, Math.max(2, n - 2), 'sello'); const m = elegirMarea(P); out.marea = TB.desplazarFila(T, m.y, m.dir); }
+    else if (J.ataque === 'cofres') out = TB.petrificar(T, n, 'piedra');
+    else if (J.ataque === 'andanada') { out = TB.petrificar(T, n - 1, 'piedra', { columna: true }); const m = elegirMarea(P); out.marea = TB.desplazarFila(T, m.y, m.dir); }
+    else out = TB.petrificar(T, n, P.N.obstaculo === 'hielo' ? 'hielo' : 'piedra');
+    out.tipo = J.ataque || (P.N.obstaculo === 'hielo' ? 'hielo' : 'piedra');
+    return out;
+  }
+  // Suma a objetivos, puntos y jefe un resultado que no es una jugada (Ladrido sónico)
+  function anotarExtra(P, R, conDanio) {
+    for (const o of P.objetivos) { if (o.tipo === 'color') o.falta = Math.max(0, o.falta - (R.porColor[o.color] || 0)); }
+    const pts = puntosDe(R); P.puntos += pts; let danio = 0;
+    if (P.jefe && conDanio) { danio = danioJefe(P.jefe, R, P); P.jefe.pv = Math.max(0, P.jefe.pv - danio); P.objetivos[0].falta = P.jefe.pv; }
+    return { R, puntos: pts, danio };
+  }
   // 0.2.8 seguro: si queda un objetivo de obstaculos pendiente y ya no hay ninguno en el tablero, se da por cumplido
-  function quedanObstaculos(T) { let n = 0; for (let y = 0; y < T.h; y++) for (let x = 0; x < T.w; x++) { const v = TB.celda(T, x, y); if (v && ((v.t === 'piedra' && !v.arena) || (v.t === 'cubo' && v.h > 0))) n++; } return n; }
+  function quedanObstaculos(T) { let n = 0; for (let y = 0; y < T.h; y++) for (let x = 0; x < T.w; x++) { const v = TB.celda(T, x, y); if (v && ((v.t === 'piedra' && !v.arena) || (v.t === 'cubo' && (v.h > 0 || v.sel > 0)))) n++; } return n; }
   function asegurarObstaculos(P) { for (const o of P.objetivos) if (o.tipo === 'piedra' && o.falta > 0 && quedanObstaculos(P.T) === 0) o.falta = 0; }
   function anotar(P, R, cuentaMov) {
     const ev = { R, danio: 0, ataque: null, fase2: false };
     for (const o of P.objetivos) {
       if (o.tipo === 'color') o.falta = Math.max(0, o.falta - (R.porColor[o.color] || 0));
       if (o.tipo === 'piedra') o.falta = Math.max(0, o.falta - R.piedrasRotas);
+      if (o.tipo === 'reliquia') o.falta = Math.max(0, o.falta - ((R.creados && R.creados.length) || (R.creado ? 1 : 0)));   // 0.2.9: crear reliquias
+      if (o.tipo === 'combo' && R.combo) o.falta = Math.max(0, o.falta - 1);   // 0.2.9: combinar dos reliquias
     }
     // Furia de Peaky: tras 3 combinaciones de reliquias seguidas, la siguiente hace el doble
     let doble = false;
@@ -163,7 +253,10 @@
     if (P.jefe) {
       const J = P.jefe; ev.danio = danioJefe(J, R, P) * (doble ? 2 : 1); J.pv = Math.max(0, J.pv - ev.danio);
       if (J.fase === 1 && J.pv > 0 && J.pv <= J.pvMax / 2) { J.fase = 2; J.ataqueCada = J.fase2.ataqueCada; J.piedras = J.fase2.piedras; J.cuenta = Math.min(J.cuenta, J.ataqueCada); ev.fase2 = true; }
-      if (J.pv > 0 && cuentaMov) { J.cuenta--; if (J.cuenta <= 0) { ev.ataque = TB.petrificar(P.T, J.piedras, P.N.obstaculo === 'hielo' ? 'hielo' : 'piedra'); J.cuenta = J.ataqueCada; } }
+      if (J.pv > 0 && cuentaMov) { J.cuenta--; if (J.cuenta <= 0) {
+        const lp = nivelMejora(P, 'pelaje_duro');   // 0.2.9 Pelaje duro: el ataque puede fallar
+        if (lp && P.azPelaje.siguiente() < PELAJE_DURO[lp - 1]) ev.fallo = true; else ev.ataque = ataqueJefe(P, J);
+        J.cuenta = J.ataqueCada; } }
       P.objetivos[0].falta = J.pv;
     }
     if (cuentaMov) {
@@ -172,6 +265,20 @@
       if (P.N.arenaCada) { if (R.arena) P.arenaCont = 0; else if (++P.arenaCont >= P.N.arenaCada) { ev.arena = TB.extenderArena(P.T); P.arenaCont = 0; } }
       // Sin jugadas: el tablero se baraja solo; sin «Instinto» cuesta 1 movimiento (nunca el último)
       if (R.barajado && !tiene(P, 'instinto') && P.movimientos > 1) { P.movimientos--; ev.barajadoCoste = true; }
+      // 0.2.9 La marea (Piratas): cada N movimientos mueve la fila avisada; el Ancla la para 3 turnos
+      if (P.N.marea) {
+        if (P.mareaParada > 0) P.mareaParada--;
+        else if (++P.mareaCont >= P.N.marea.cada) { ev.marea = TB.desplazarFila(P.T, P.mareaProx.y, P.mareaProx.dir); P.mareaCont = 0; P.mareaProx = elegirMarea(P); }
+      }
+    }
+    if (P.N.marea) P.mareaAviso = P.mareaParada === 0 && P.mareaCont === P.N.marea.cada - 1 ? P.mareaProx : null;
+    // 0.2.9 Ladrido sónico: la barra se llena con los cubos rotos; al llenarse Peaky ladra y rompe cubos al azar (desde el nivel 4 también daña al jefe)
+    const ls = nivelMejora(P, 'ladrido_sonico');
+    if (ls && R.tipo !== 'ladrido') {
+      const L = LADRIDO_SONICO[ls - 1]; P.ladridoCarga += R.eliminados.filter(e => e.t === 'cubo').length;
+      const yaGana = P.jefe ? P.jefe.pv <= 0 : P.objetivos.every(o => o.falta <= 0);
+      if (P.ladridoCarga >= L.cada && !yaGana) { P.ladridoCarga -= L.cada; const R2 = TB.romperCubosAzar(P.T, L.cubos, 'ladrido'); if (R2) ev.ladrido = anotarExtra(P, R2, !!L.jefe); }
+      P.ladridoCarga = Math.min(P.ladridoCarga, L.cada);
     }
     if (!P.jefe) asegurarObstaculos(P);
     const hecho = P.jefe ? P.jefe.pv <= 0 : P.objetivos.every(o => o.falta <= 0);
@@ -221,7 +328,14 @@
     rayo: { nombre: 'Rayo de Zeus', precio: 100, texto: 'Rayo en zigzag de arriba abajo que daña los obstáculos', mundo: 3, desbloqueo: { n: 10, tipo: 'nivel' } },
     catapulta: { nombre: 'Catapulta romana', precio: 120, texto: 'Rompe un área de 5×5 donde toques', mundo: 3, desbloqueo: { n: 25, tipo: 'jefe' } },
     ola: { nombre: 'Ola de Njord', precio: 110, texto: 'Una ola rompe 3 columnas', mundo: 4, desbloqueo: { n: 10, tipo: 'nivel' } },
-    escudo: { nombre: 'Escudo vikingo', precio: 130, texto: '3 movimientos: cada grupo rompe también lo de alrededor', mundo: 4, desbloqueo: { n: 25, tipo: 'jefe' } }
+    escudo: { nombre: 'Escudo vikingo', precio: 130, texto: '3 movimientos: cada grupo rompe también lo de alrededor', mundo: 4, desbloqueo: { n: 25, tipo: 'jefe' } },
+    // 0.2.9
+    ariete: { nombre: 'Ariete', precio: 120, texto: 'Rompe una fila entera y agrieta las murallas', mundo: 5, desbloqueo: { n: 10, tipo: 'nivel' } },
+    flechas: { nombre: 'Lluvia de flechas', corto: 'Flechas', precio: 120, texto: 'Rompe 10 cubos al azar', mundo: 5, desbloqueo: { n: 25, tipo: 'jefe' } },
+    samurai: { nombre: 'Corte del samurái', corto: 'Samurái', precio: 130, texto: 'Rompe la fila y la columna en cruz', mundo: 6, desbloqueo: { n: 10, tipo: 'nivel' } },
+    kamikaze: { nombre: 'Viento kamikaze', corto: 'Kamikaze', precio: 130, texto: 'Rompe 2 filas', mundo: 6, desbloqueo: { n: 25, tipo: 'jefe' } },
+    canonazo: { nombre: 'Cañonazo', precio: 120, texto: 'Rompe un bloque de 3×3', mundo: 7, desbloqueo: { n: 10, tipo: 'nivel' } },
+    ancla: { nombre: 'Ancla', precio: 130, texto: 'Para la marea 3 turnos y rompe una columna', mundo: 7, desbloqueo: { n: 25, tipo: 'jefe' } }
   };
   // Explicaciones largas para «¿Qué hace cada ayuda?»
   const AYUDA = {
@@ -235,7 +349,13 @@
     rayo: 'Toca una columna: un rayo baja en zigzag desde arriba hasta abajo, rompe los cubos y daña los obstáculos.',
     catapulta: 'Toca una casilla y una piedra gigante rompe el área de 5×5 que la rodea.',
     ola: 'Toca una columna: una ola gigante arrasa esa columna y las dos de los lados (3 columnas), rompe los cubos, daña los obstáculos y libera el hielo.',
-    escudo: 'Se activa al momento y dura 3 movimientos: cada grupo que rompas rompe también todos los cubos que lo rodean.'
+    escudo: 'Se activa al momento y dura 3 movimientos: cada grupo que rompas rompe también todos los cubos que lo rodean.',
+    ariete: 'Toca una fila: el ariete la atraviesa entera, rompe los cubos, daña los obstáculos y agrieta las murallas (2 golpes de ariete derriban una muralla).',
+    flechas: 'Toca el tablero: cae una lluvia de flechas que rompe 10 cubos al azar.',
+    samurai: 'Toca una casilla: un corte en cruz rompe su fila y su columna enteras.',
+    kamikaze: 'Toca una fila: el viento arrasa esa fila y la de debajo (o la de encima si es la última).',
+    canonazo: 'Toca una casilla: la bala de cañón rompe el bloque de 3×3 que la rodea.',
+    ancla: 'Toca una columna: el ancla la rompe entera y para la marea durante 3 turnos.'
   };
   const POTENCIADORES = HABILIDADES;   // nombre antiguo (compatibilidad)
   const COMUNES = ['martillo', 'bomba', 'barajar'];
@@ -246,7 +366,7 @@
     else if (tipo === 'bomba') ev = TB.ponerEspecial(P.T, x, y, 'bomba') ? { R: null, puesto: true } : null;
     else if (tipo === 'barajar') { TB.barajar(P.T); ev = { R: null, barajado: true }; }
     else if (tipo === 'escudo') { P.T.escudo = 3; ev = { R: null, escudo: true }; }
-    else if (['lanza', 'hoguera', 'estampida', 'rayo', 'catapulta', 'ola'].includes(tipo)) { const R = TB.usarHabilidad(P.T, tipo, x, y); ev = R ? anotar(P, R, false) : null; }
+    else if (['lanza', 'hoguera', 'estampida', 'rayo', 'catapulta', 'ola', 'ariete', 'flechas', 'samurai', 'kamikaze', 'canonazo', 'ancla'].includes(tipo)) { const R = TB.usarHabilidad(P.T, tipo, x, y); ev = R ? anotar(P, R, false) : null; if (ev && tipo === 'ancla') { P.mareaParada = 3; ev.ancla = true; if (P.N.marea) P.mareaAviso = null; } }
     else if (tipo === 'pintura') ev = TB.pintar(P.T, x, y, extra) ? { R: null, pintado: true } : null;
     if (ev) { P.ayudas = true; P.usosAyuda = (P.usosAyuda || 0) + 1; }
     return ev;
@@ -268,16 +388,19 @@
   const TIENDA = [
     { id: 'martillo', cantidad: 1, precio: 60 }, { id: 'bomba', cantidad: 1, precio: 90 }, { id: 'barajar', cantidad: 1, precio: 40 },
     { id: 'lanza', cantidad: 1, precio: 80 }, { id: 'hoguera', cantidad: 1, precio: 100 }, { id: 'estampida', cantidad: 1, precio: 110 }, { id: 'pintura', cantidad: 1, precio: 70 }, { id: 'rayo', cantidad: 1, precio: 100 }, { id: 'catapulta', cantidad: 1, precio: 120 }, { id: 'ola', cantidad: 1, precio: 110 }, { id: 'escudo', cantidad: 1, precio: 130 },
+    { id: 'ariete', cantidad: 1, precio: 120 }, { id: 'flechas', cantidad: 1, precio: 120 }, { id: 'samurai', cantidad: 1, precio: 130 }, { id: 'kamikaze', cantidad: 1, precio: 130 }, { id: 'canonazo', cantidad: 1, precio: 120 }, { id: 'ancla', cantidad: 1, precio: 130 },
     { id: 'martillo', cantidad: 3, precio: 150 }, { id: 'bomba', cantidad: 3, precio: 230 }, { id: 'barajar', cantidad: 3, precio: 100 },
-    { id: 'lanza', cantidad: 3, precio: 200 }, { id: 'hoguera', cantidad: 3, precio: 250 }, { id: 'estampida', cantidad: 3, precio: 280 }, { id: 'pintura', cantidad: 3, precio: 180 }, { id: 'rayo', cantidad: 3, precio: 250 }, { id: 'catapulta', cantidad: 3, precio: 300 }, { id: 'ola', cantidad: 3, precio: 280 }, { id: 'escudo', cantidad: 3, precio: 320 }
+    { id: 'lanza', cantidad: 3, precio: 200 }, { id: 'hoguera', cantidad: 3, precio: 250 }, { id: 'estampida', cantidad: 3, precio: 280 }, { id: 'pintura', cantidad: 3, precio: 180 }, { id: 'rayo', cantidad: 3, precio: 250 }, { id: 'catapulta', cantidad: 3, precio: 300 }, { id: 'ola', cantidad: 3, precio: 280 }, { id: 'escudo', cantidad: 3, precio: 320 },
+    { id: 'ariete', cantidad: 3, precio: 300 }, { id: 'flechas', cantidad: 3, precio: 300 }, { id: 'samurai', cantidad: 3, precio: 320 }, { id: 'kamikaze', cantidad: 3, precio: 320 }, { id: 'canonazo', cantidad: 3, precio: 300 }, { id: 'ancla', cantidad: 3, precio: 320 }
   ];
   const MOVS_EXTRA = { cantidad: 5, precio: 80 };
-  function perfilNuevo() { return { formato: 3, monedas: 100, niveles: {}, desbloqueadas: [], potenciadores: { martillo: 2, bomba: 1, barajar: 2, lanza: 0, hoguera: 0, estampida: 0, pintura: 0, rayo: 0, catapulta: 0, ola: 0, escudo: 0 }, stickers: ['prehistoria'], arbol: { aprendidas: [], gastado: 0, mimos: 0 }, ajustes: { sonido: true, musica: true, modo: 'normal' }, stats: { partidas: 0, victorias: 0 }, chuches: 0, cazadora: { seleccion: [], recordNivel: 0, recordPuntos: 0, stickers: [] } }; }
+  function perfilNuevo() { return { formato: 3, monedas: 100, niveles: {}, desbloqueadas: [], potenciadores: { martillo: 2, bomba: 1, barajar: 2, lanza: 0, hoguera: 0, estampida: 0, pintura: 0, rayo: 0, catapulta: 0, ola: 0, escudo: 0, ariete: 0, flechas: 0, samurai: 0, kamikaze: 0, canonazo: 0, ancla: 0 }, stickers: ['prehistoria'], arbol: { aprendidas: [], gastado: 0, mimos: 0, mejoras: { ladrido_sonico: 0, pelaje_duro: 0 } }, ajustes: { sonido: true, musica: true, modo: 'normal' }, stats: { partidas: 0, victorias: 0 }, chuches: 0, cazadora: { seleccion: [], recordNivel: 0, recordPuntos: 0, stickers: [] } }; }
   function validarPerfil(p) { return !!p && typeof p === 'object' && [1, 2, 3].includes(p.formato) && typeof p.monedas === 'number' && p.niveles && typeof p.niveles === 'object' && p.potenciadores && p.ajustes; }
   // Migra 0.1/0.2/0.2.1 → formato 3 sin perder nada (los récords antiguos pasan al modo normal) y regala las habilidades ya ganadas
   function migrar(p) {
     const b = perfilNuevo(); if (!validarPerfil(p)) return b;
     const q = { ...b, ...p, formato: 3, desbloqueadas: Array.isArray(p.desbloqueadas) ? p.desbloqueadas.slice() : [], stickers: Array.isArray(p.stickers) ? p.stickers.slice() : ['prehistoria'], potenciadores: { ...b.potenciadores, ...p.potenciadores }, ajustes: { ...b.ajustes, ...p.ajustes }, stats: { ...b.stats, ...(p.stats || {}) }, arbol: { ...b.arbol, ...(p.arbol || {}), aprendidas: (p.arbol && Array.isArray(p.arbol.aprendidas)) ? p.arbol.aprendidas.slice() : [] } };
+    q.arbol.mejoras = { ...b.arbol.mejoras, ...((p.arbol && p.arbol.mejoras) || {}) };   // 0.2.9: Mejoras de Peaky
     q.chuches = typeof p.chuches === 'number' && p.chuches >= 0 ? p.chuches : 0;
     q.cazadora = { ...b.cazadora, ...(p.cazadora || {}), seleccion: (p.cazadora && Array.isArray(p.cazadora.seleccion)) ? p.cazadora.seleccion.slice() : [], stickers: (p.cazadora && Array.isArray(p.cazadora.stickers)) ? p.cazadora.stickers.slice() : [] };
     revisarDesbloqueos(q); revisarStickers(q); return q;
@@ -326,7 +449,7 @@
   function gastarPotenciador(perfil, id) { if (!(perfil.potenciadores[id] > 0)) return false; perfil.potenciadores[id]--; return true; }
   // Stickers (0.2.5): cada uno se gana al ABRIRSE su mundo (vencer al jefe final del anterior); la cavernícola, siempre
   for (const E of EPOCAS) { const ant = E.mundo > 1 ? MUNDOS.find(M => M.id === E.mundo - 1) : null;
-    STICKERS.push({ id: E.id, nombre: 'Peaky ' + ({ prehistoria: 'cavernícola', egipto: 'egipcia', 'grecia-roma': 'griega', vikingos: 'vikinga' }[E.id] || E.nombre), mundo: E.mundo || null,
+    STICKERS.push({ id: E.id, nombre: 'Peaky ' + ({ prehistoria: 'cavernícola', egipto: 'egipcia', 'grecia-roma': 'griega', vikingos: 'vikinga', 'edad-media': 'caballera', japon: 'samurái', piratas: 'pirata' }[E.id] || E.nombre), mundo: E.mundo || null,
       como: E.id === 'prehistoria' ? 'Desde el principio' : ant ? 'Vence a ' + JEFES[ant.jefes[ant.niveles]].nombre + ' (final de ' + ant.nombre + ')' : 'Llega a ' + E.nombre + ' cuando se abra ese mundo' }); }
   const stickerGanado = (perfil, id) => { const S = STICKERS.find(x => x.id === id); if (!S || !S.mundo) return false; return mundoDesbloqueado(perfil, S.mundo); };
   /* Árbol de habilidades de Peaky (0.2.5): se paga con HUESOS (las antiguas estrellas: normal y difícil cuentan por separado).
@@ -362,7 +485,15 @@
     return huesosSaldo(perfil) >= c.precio ? 'disponible' : 'faltan';
   }
   function aprender(perfil, id) { if (estadoCasilla(perfil, id) !== 'disponible') return false; perfil.arbol.aprendidas.push(id); perfil.arbol.gastado += casillaArbol(id).precio; return true; }
-  function reiniciarArbol(perfil) { if (perfil.monedas < REINICIO_ARBOL || !perfil.arbol || !perfil.arbol.aprendidas.length) return false; perfil.monedas -= REINICIO_ARBOL; perfil.arbol.aprendidas = []; perfil.arbol.gastado = 0; return true; }
+  // 0.2.9: el reinicio devuelve también los huesos de las Mejoras de Peaky (y las deja a 0)
+  const hayMejoras = perfil => !!(perfil.arbol && perfil.arbol.mejoras && Object.values(perfil.arbol.mejoras).some(v => v > 0));
+  function reiniciarArbol(perfil) { if (perfil.monedas < REINICIO_ARBOL || !perfil.arbol || !(perfil.arbol.aprendidas.length || hayMejoras(perfil))) return false; perfil.monedas -= REINICIO_ARBOL; perfil.arbol.aprendidas = []; perfil.arbol.gastado = 0; perfil.arbol.mejoras = { ladrido_sonico: 0, pelaje_duro: 0 }; return true; }
+  const mejoraDe = id => MEJORAS.find(m => m.id === id) || null;
+  const nivelMejoraPerfil = (perfil, id) => (perfil.arbol && perfil.arbol.mejoras && perfil.arbol.mejoras[id]) || 0;
+  const precioMejora = (perfil, id) => { const l = nivelMejoraPerfil(perfil, id); return l >= 5 ? null : PRECIOS_MEJORA[l]; };
+  function estadoMejora(perfil, id) { if (!mejoraDe(id)) return 'no'; const pr = precioMejora(perfil, id); return pr == null ? 'maximo' : huesosSaldo(perfil) >= pr ? 'disponible' : 'faltan'; }
+  function subirMejora(perfil, id) { if (estadoMejora(perfil, id) !== 'disponible') return false; const pr = precioMejora(perfil, id); perfil.arbol.mejoras = perfil.arbol.mejoras || { ladrido_sonico: 0, pelaje_duro: 0 }; perfil.arbol.mejoras[id] = nivelMejoraPerfil(perfil, id) + 1; perfil.arbol.gastado += pr; return true; }
+  const mejorasDe = perfil => ({ ladrido_sonico: nivelMejoraPerfil(perfil, 'ladrido_sonico'), pelaje_duro: nivelMejoraPerfil(perfil, 'pelaje_duro') });
   const arbolDe = perfil => ((perfil && perfil.arbol && perfil.arbol.aprendidas) || []).slice();
   function revisarStickers(perfil) {
     perfil.stickers = Array.isArray(perfil.stickers) ? perfil.stickers : []; const nuevos = [];
@@ -398,18 +529,18 @@
     N.cazadora = true; N.nivelCaz = k; N.n = k; N.id = 'caz-' + k; N.semilla = C.semilla + '-n' + k;
     N.movimientos = Math.max(9, Math.round(N.movimientos * (0.8 - 0.12 * d)));
     // 0.2.8: los objetivos de obstáculos (piedra, hielo, arenisca) NO se reescalan: nunca pueden pedir más de los que hay en el tablero
-    for (const o of N.objetivos) if (o.cantidad && o.tipo != 'piedra') o.cantidad = Math.max(8, Math.round(o.cantidad * (0.7 + 0.25 * d) / 5) * 5);
+    for (const o of N.objetivos) if (o.cantidad && o.tipo === 'color') o.cantidad = Math.max(8, Math.round(o.cantidad * (0.7 + 0.25 * d) / 5) * 5);
     N.movBase = N.movimientos; N.marca3 = Infinity; return N;
   }
   function crearCazadora(perfil, semilla) {
     const sel = (perfil.cazadora && perfil.cazadora.seleccion) || [];
     const C = { sel: sel.slice(), mundos: mundosCazadora(perfil), semilla: String(semilla != null ? semilla : Date.now()), nivel: 1, puntos: 0, chuches: 0, superados: 0,
-      stock: {}, seguida: false, terminada: false, arbol: arbolDe(perfil), sobran: 0 };
+      stock: {}, seguida: false, terminada: false, arbol: arbolDe(perfil), mejoras: mejorasDe(perfil), sobran: 0 };
     for (const id of sel) C.stock[id] = 1;
     C.N = nivelCazadora(C, 1); return C;
   }
   function crearPartidaCazadora(C, sobran = 0) {
-    const P = crearPartida(C.N, C.N.semilla, { arbol: C.arbol });
+    const P = crearPartida(C.N, C.N.semilla, { arbol: C.arbol, mejoras: C.mejoras });
     if (P.jefe) { P.jefe.pv = P.jefe.pvMax = C.N.pv; P.objetivos[0].falta = C.N.pv; }
     P.movimientos += sobran; P.cazadora = C; return P;
   }
@@ -430,7 +561,7 @@
   function seguirCazadora(perfil, C, P) { if (C.seguida || perfil.monedas < CAZ.precioSeguir || P.estado !== 'perdida') return false; perfil.monedas -= CAZ.precioSeguir; C.seguida = true; P.movimientos += CAZ.movsSeguir; P.estado = 'jugando'; return true; }
   function usarAyudaCazadora(C, P, id, x, y, extra) { if (!(C.stock[id] > 0)) return null; const antes = P.usosAyuda; const ev = usarPotenciador(P, id, x, y, extra); P.usosAyuda = antes; if (ev) C.stock[id]--; return ev; }
 
-  const API = { ARBOL, PRECIOS_ARBOL, REINICIO_ARBOL, casillaArbol, huesosTotales, huesosSaldo, estadoCasilla, aprender, reiniciarArbol, arbolDe, tiene, STICKERS, stickerGanado, revisarStickers, AYUDA, nivelGlobal, DIF, MODOS, EPOCAS, HABILIDADES, COMUNES, marcarSuperado, PUNTOS, puntosDe, deslizar, pasoFinal, terminarFinal, COLORES, ORDEN_COLORES, JEFES, MUNDOS, DANIO, POTENCIADORES, TIENDA, MOVS_EXTRA, multGrupo,
+  const API = { MEJORAS, PRECIOS_MEJORA, LADRIDO_SONICO, PELAJE_DURO, mejoraDe, nivelMejoraPerfil, precioMejora, estadoMejora, subirMejora, mejorasDe, hayMejoras, ataqueJefe, ATAQUES, MECANICAS, ARBOL, PRECIOS_ARBOL, REINICIO_ARBOL, casillaArbol, huesosTotales, huesosSaldo, estadoCasilla, aprender, reiniciarArbol, arbolDe, tiene, STICKERS, stickerGanado, revisarStickers, AYUDA, nivelGlobal, DIF, MODOS, EPOCAS, HABILIDADES, COMUNES, marcarSuperado, PUNTOS, puntosDe, deslizar, pasoFinal, terminarFinal, COLORES, ORDEN_COLORES, JEFES, MUNDOS, DANIO, POTENCIADORES, TIENDA, MOVS_EXTRA, multGrupo,
     CAZ, cazadoraDesbloqueada, ayudasCazadora, seleccionValida, guardarSeleccion, mundosCazadora, nivelCazadora, crearCazadora, crearPartidaCazadora, ganarNivelCazadora, darUsoExtra, siguienteNivelCazadora, puedeSeguirCazadora, seguirCazadora, usarAyudaCazadora, monedasBase, generarNivel, nivelesDe, crearJefe, danioJefe, crearPartida, tocar, usarPotenciador, sumarMovimientos, estrellas,
     perfilNuevo, validarPerfil, migrar, claveNivel, registro, estrellasNivel, superado, mundoDesbloqueado, mundoActual, nivelDesbloqueado, nivelActual,
     habilidadDesbloqueada, revisarDesbloqueos, habilidadesDe, aplicarResultado, comprar, gastarPotenciador, totalEstrellas };

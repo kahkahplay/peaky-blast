@@ -10,8 +10,12 @@
   let sigId = 1;
   const nuevaId = () => sigId++;
   // 0.2.5: cubo bloqueado (hielo o cadena): no se mueve, no se toca ni forma grupo; un grupo al lado le quita un golpe, un especial lo libera de una vez
-  const bloq = v => !!v && v.t === 'cubo' && (v.h > 0 || v.cad > 0);
-  const libre = v => !!v && v.t === 'cubo' && !(v.h > 0 || v.cad > 0);
+  const bloq = v => !!v && v.t === 'cubo' && (v.h > 0 || v.cad > 0 || v.sel > 0);   // 0.2.9: + sello de Japón (sel)
+  const libre = v => !!v && v.t === 'cubo' && !(v.h > 0 || v.cad > 0 || v.sel > 0);
+  // 0.2.9: muralla de la Edad Media { t: 'muro', v: 2|1 }: fija (no cae), ningún grupo, reliquia ni habilidad la rompe; solo el Ariete la agrieta (2 golpes)
+  const esMuro = v => !!v && v.t === 'muro';
+  // Un grupo de color c golpea a su vecino: piedras, hielo y cadenas siempre; el sello solo si el grupo es de SU color
+  const golpeaVecino = (p, c) => golpeable(p) && !(p.sel > 0 && p.c !== c);
   const golpeable = v => !!v && (v.t === 'piedra' || bloq(v));
   const marcarFuerte = (golpear, k) => { golpear.add(k); (golpear.f || (golpear.f = new Set())).add(k); };
 
@@ -31,6 +35,8 @@
     for (const [x, y, v = 2] of (o.arena || [])) if (dentro(T, x, y)) poner(T, x, y, { id: nuevaId(), t: 'piedra', arena: true, v, max: 2 });
     for (const [x, y] of (o.hielos || [])) { const c = celda(T, x, y); if (c && c.t === 'cubo') c.h = 2; }
     for (const [x, y] of (o.cadenas || [])) { const c = celda(T, x, y); if (c && c.t === 'cubo' && !c.h) c.cad = 1; }
+    for (const [x, y] of (o.sellos || [])) { const c = celda(T, x, y); if (c && c.t === 'cubo' && !c.h && !c.cad) c.sel = 1; }
+    for (const [x, y, v = 2] of (o.muros || [])) if (dentro(T, x, y)) poner(T, x, y, { id: nuevaId(), t: 'muro', v, max: 2 });
     asegurarJugada(T);
     return T;
   }
@@ -119,7 +125,7 @@
     if (v.t === 'cubo') {
       const gr = grupo(T, x, y); if (gr.length < MIN_GRUPO) return null;
       R.tipo = 'grupo'; R.tamano = gr.length; R.color = v.c;
-      for (const [i, j] of gr) { quitar.set(j * T.w + i, celda(T, i, j)); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const p = celda(T, i + dx, j + dy); if (golpeable(p)) golpear.add((j + dy) * T.w + i + dx); } }
+      for (const [i, j] of gr) { quitar.set(j * T.w + i, celda(T, i, j)); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const p = celda(T, i + dx, j + dy); if (golpeaVecino(p, v.c)) golpear.add((j + dy) * T.w + i + dx); } }
       const xs = gr.map(p => p[0]), ys = gr.map(p => p[1]);
       const forma = (Math.max(...ys) - Math.min(...ys)) > (Math.max(...xs) - Math.min(...xs)) ? 'v' : 'h';
       if (T.escudo > 0) rodear(T, gr, quitar, golpear);
@@ -146,6 +152,7 @@
     for (const [i, j] of area) {
       const kk = j * T.w + i, c = T.celdas[kk]; if (!c) continue;
       if (c.t === 'esp') activar(T, i, j, quitar, golpear, R);   // reacción en cadena
+      else if (c.t === 'muro') continue;   // 0.2.9: las murallas no se rompen
       else if (c.t === 'piedra') golpear.add(kk);
       else if (bloq(c)) marcarFuerte(golpear, kk);
       else quitar.set(kk, c);
@@ -163,11 +170,11 @@
       const p = T.celdas[k]; if (!p) continue;
       const x = k % T.w, y = Math.floor(k / T.w);
       if (bloq(p)) {   // hielo (2 golpes) o cadena (1); un especial lo libera de una vez
-        const tipo = p.h > 0 ? 'hielo' : 'cadena';
-        if (golpear.f && golpear.f.has(k)) { p.h = 0; p.cad = 0; } else if (p.h > 0) p.h--; else p.cad = 0;
-        const suelto = !(p.h > 0) && !(p.cad > 0); if (suelto) { delete p.h; delete p.cad; }
+        const tipo = p.h > 0 ? 'hielo' : p.sel > 0 ? 'sello' : 'cadena';
+        if (golpear.f && golpear.f.has(k)) { p.h = 0; p.cad = 0; p.sel = 0; } else if (p.h > 0) p.h--; else { p.cad = 0; p.sel = 0; }
+        const suelto = !(p.h > 0) && !(p.cad > 0) && !(p.sel > 0); if (suelto) { delete p.h; delete p.cad; delete p.sel; }
         (R.bloqueos || (R.bloqueos = [])).push({ x, y, id: p.id, tipo, libre: suelto, v: p.h || 0 });
-        if (suelto) { R.liberados = R.liberados || {}; R.liberados[tipo] = (R.liberados[tipo] || 0) + 1; if (tipo === 'hielo') R.piedrasRotas++; }
+        if (suelto) { R.liberados = R.liberados || {}; R.liberados[tipo] = (R.liberados[tipo] || 0) + 1; if (tipo === 'hielo' || tipo === 'sello') R.piedrasRotas++; }
         continue;
       }
       if (p.t !== 'piedra') continue;
@@ -178,21 +185,28 @@
     }
   }
   // Gravedad por columnas (todo cae, también piedras y especiales) y relleno desde arriba
+  // 0.2.9: las murallas no caen y parten la columna en tramos; cada tramo cae por su cuenta y el de debajo de una muralla se rellena en su sitio
   function caerYRellenar(T, R = { movimientos: [], nuevos: [] }) {
     for (let x = 0; x < T.w; x++) {
-      let hueco = T.h - 1;
-      for (let y = T.h - 1; y >= 0; y--) {
-        const v = celda(T, x, y); if (!v) continue;
-        if (y !== hueco) { poner(T, x, hueco, v); poner(T, x, y, null); R.movimientos.push({ id: v.id, de: [x, y], a: [x, hueco] }); }
-        hueco--;
+      let fin = T.h - 1;
+      while (fin >= 0) {
+        if (esMuro(celda(T, x, fin))) { fin--; continue; }
+        let ini = fin; while (ini > 0 && !esMuro(celda(T, x, ini - 1))) ini--;
+        let hueco = fin;
+        for (let y = fin; y >= ini; y--) {
+          const v = celda(T, x, y); if (!v) continue;
+          if (y !== hueco) { poner(T, x, hueco, v); poner(T, x, y, null); R.movimientos.push({ id: v.id, de: [x, y], a: [x, hueco] }); }
+          hueco--;
+        }
+        for (let y = hueco; y >= ini; y--) { const c = T.prox && ini === 0 ? cuboCol(T, x) : cuboAzar(T); poner(T, x, y, c); R.nuevos.push({ id: c.id, x, y, c: c.c, desde: ini === 0 ? y - hueco - 1 : y }); }
+        fin = ini - 1;
       }
-      for (let y = hueco; y >= 0; y--) { const c = T.prox ? cuboCol(T, x) : cuboAzar(T); poner(T, x, y, c); R.nuevos.push({ id: c.id, x, y, c: c.c, desde: y - hueco - 1 }); }
     }
     return R;
   }
   // Martillo: rompe una casilla cualquiera (cubo, piedra o especial sin activarlo)
   function romper(T, x, y) {
-    const v = celda(T, x, y); if (!v) return null;
+    const v = celda(T, x, y); if (!v || esMuro(v)) return null;
     const R = vacioR('martillo');
     const quitar = new Map(), golpear = new Set();
     if (v.t === 'piedra') golpear.add(y * T.w + x); else if (bloq(v)) marcarFuerte(golpear, y * T.w + x); else quitar.set(y * T.w + x, v);
@@ -200,13 +214,15 @@
     return R;
   }
   // Coloca un especial (potenciador «bomba») en una casilla
-  function ponerEspecial(T, x, y, e) { const v = celda(T, x, y); if (!v || v.t === 'piedra' || bloq(v)) return false; poner(T, x, y, { id: nuevaId(), t: 'esp', e }); return true; }
+  function ponerEspecial(T, x, y, e) { const v = celda(T, x, y); if (!v || v.t === 'piedra' || esMuro(v) || bloq(v)) return false; poner(T, x, y, { id: nuevaId(), t: 'esp', e }); return true; }
   // Ataque del jefe: convierte n cubos al azar en piedras
-  function petrificar(T, n, tipo = 'piedra') {   // 0.2.5: en Vikingos congela cubos (hielo) en vez de poner piedras
-    const libres = []; T.celdas.forEach((v, i) => { if (libre(v)) libres.push(i); });
+  // 0.2.9: tipo 'sello' (sella cubos), 'piedra2' (obstáculo de 2 golpes); opc.fila / opc.columna: primero en una fila o columna al azar
+  function petrificar(T, n, tipo = 'piedra', opc = {}) {   // 0.2.5: en Vikingos congela cubos (hielo) en vez de poner piedras
+    let libres = []; T.celdas.forEach((v, i) => { if (libre(v)) libres.push(i); });
+    if (opc.fila || opc.columna) { const eje = entero(T.az, opc.fila ? T.h : T.w), en = libres.filter(i => opc.fila ? Math.floor(i / T.w) === eje : i % T.w === eje); if (en.length >= 2) libres = en.concat(libres.filter(i => !en.includes(i)).slice(0, Math.max(0, n - en.length) + 3)); }
     const out = [];
-    for (let k = 0; k < n && libres.length > 2; k++) { const j = entero(T.az, libres.length), i = libres.splice(j, 1)[0];
-      if (tipo === 'hielo') T.celdas[i].h = 2; else T.celdas[i] = { id: nuevaId(), t: 'piedra', v: 1, max: 1 };
+    for (let k = 0; k < n && libres.length > 2; k++) { const j = (opc.fila || opc.columna) ? 0 : entero(T.az, libres.length), i = libres.splice(j, 1)[0];
+      if (tipo === 'hielo') T.celdas[i].h = 2; else if (tipo === 'sello') T.celdas[i].sel = 1; else T.celdas[i] = { id: nuevaId(), t: 'piedra', v: tipo === 'piedra2' ? 2 : 1, max: tipo === 'piedra2' ? 2 : 1 };
       out.push({ x: i % T.w, y: Math.floor(i / T.w), id: T.celdas[i].id, tipo }); }
     asegurarJugada(T);
     return out;
@@ -219,7 +235,7 @@
     const T = { w, h, colores: colores.slice(), az: azarDe(azar || 1), celdas: new Array(w * h).fill(null) };
     filas.forEach((f, y) => [...f].forEach((ch, x) => {
       let v = null;
-      if (ch === '#') v = { id: nuevaId(), t: 'piedra', v: 1, max: 1 }; else if (ch === '%') v = { id: nuevaId(), t: 'piedra', v: 2, max: 2 };
+      if (ch === '#') v = { id: nuevaId(), t: 'piedra', v: 1, max: 1 }; else if (ch === '=') v = { id: nuevaId(), t: 'muro', v: 2, max: 2 }; else if (ch === '%') v = { id: nuevaId(), t: 'piedra', v: 2, max: 2 };
       else if (ch === 'R') v = { id: nuevaId(), t: 'esp', e: 'cohete_h' }; else if (ch === 'C') v = { id: nuevaId(), t: 'esp', e: 'cohete_v' };
       else if (ch === '~') v = { id: nuevaId(), t: 'piedra', arena: true, v: 2, max: 2 }; else if (ch === '-') v = { id: nuevaId(), t: 'piedra', arena: true, v: 1, max: 2 };
       else if (ch === 'B') v = { id: nuevaId(), t: 'esp', e: 'bomba' }; else if (ch === 'D') v = { id: nuevaId(), t: 'esp', e: 'disco' };
@@ -233,11 +249,11 @@
   const vacioR = tipo => ({ tipo, tamano: 0, color: null, eliminados: [], piedras: [], creado: null, activados: [], porColor: {}, piedrasRotas: 0, movimientos: [], nuevos: [], barajado: false, swap: null, combo: null });
   // Líneas de 3+ del mismo color que pasan por (x, y)
   function lineasEn(T, x, y) {
-    const v = celda(T, x, y); if (!v || v.t !== 'cubo') return [];
+    const v = celda(T, x, y); if (!libre(v)) return [];   // 0.2.9: los cubos bloqueados (hielo, cadena, sello) no forman línea
     const out = [];
     for (const [dx, dy] of [[1, 0], [0, 1]]) {
       const linea = [[x, y]];
-      for (let s of [1, -1]) { let i = x + dx * s, j = y + dy * s; while (true) { const c = celda(T, i, j); if (!c || c.t !== 'cubo' || c.c !== v.c) break; linea.push([i, j]); i += dx * s; j += dy * s; } }
+      for (let s of [1, -1]) { let i = x + dx * s, j = y + dy * s; while (true) { const c = celda(T, i, j); if (!libre(c) || c.c !== v.c) break; linea.push([i, j]); i += dx * s; j += dy * s; } }
       if (linea.length >= 3) out.push(...linea);
     }
     return out;
@@ -267,6 +283,7 @@
     for (const [i, j] of celdas) {
       const kk = j * T.w + i, c = T.celdas[kk]; if (!c || quitar.has(kk)) continue;
       if (c.t === 'esp') activar(T, i, j, quitar, golpear, R);
+      else if (c.t === 'muro') { if (R.ariete) (R.murosGolpe || (R.murosGolpe = new Set())).add(kk); }   // 0.2.9: solo el Ariete agrieta la muralla
       else if (c.t === 'piedra') golpear.add(kk);
       else if (bloq(c)) marcarFuerte(golpear, kk);
       else quitar.set(kk, c);
@@ -277,7 +294,7 @@
   function deslizar(T, x1, y1, x2, y2) {
     if (Math.abs(x1 - x2) + Math.abs(y1 - y2) !== 1) return null;
     const a = celda(T, x1, y1), b = celda(T, x2, y2);
-    if (!a || !b || a.t === 'piedra' || b.t === 'piedra' || bloq(a) || bloq(b)) return null;
+    if (!a || !b || a.t === 'piedra' || b.t === 'piedra' || esMuro(a) || esMuro(b) || bloq(a) || bloq(b)) return null;
     const quitar = new Map(), golpear = new Set();
     let R;
     if (a.t === 'esp' && b.t === 'esp') {
@@ -305,10 +322,11 @@
       // 0.2.2: explota TODO el grupo conectado del mismo color que toca la línea, y cada grupo crea su reliquia según su tamaño
       // (en la casilla del intercambio que pertenece al grupo)
       const grupos = [], vistos = new Set();
-      for (const [k, [i, j]] of lin) { if (vistos.has(k)) continue; const gr = grupo(T, i, j); gr.forEach(([a2, b2]) => vistos.add(b2 * T.w + a2)); grupos.push(gr); }
+      for (const [k, [i, j]] of lin) { if (vistos.has(k)) continue; const gr = grupo(T, i, j); if (!gr.length) continue; gr.forEach(([a2, b2]) => vistos.add(b2 * T.w + a2)); grupos.push(gr); }
       R.creados = [];
       for (const gr of grupos) {
-        for (const [i, j] of gr) { quitar.set(j * T.w + i, celda(T, i, j)); for (const [ddx, ddy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const p = celda(T, i + ddx, j + ddy); if (golpeable(p)) golpear.add((j + ddy) * T.w + i + ddx); } }
+        const cg = celda(T, gr[0][0], gr[0][1]).c;
+        for (const [i, j] of gr) { quitar.set(j * T.w + i, celda(T, i, j)); for (const [ddx, ddy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const p = celda(T, i + ddx, j + ddy); if (golpeaVecino(p, cg)) golpear.add((j + ddy) * T.w + i + ddx); } }
         const xs = gr.map(q => q[0]), ys = gr.map(q => q[1]), forma = (Math.max(...ys) - Math.min(...ys)) > (Math.max(...xs) - Math.min(...xs)) ? 'v' : 'h';
         if (T.escudo > 0) rodear(T, gr, quitar, golpear);
         const e = especialPorTamano(gr.length, forma, T);
@@ -332,18 +350,47 @@
     else if (id === 'estampida') for (let j = T.h - 2; j < T.h; j++) for (let i = 0; i < T.w; i++) out.push([i, j]);
     else if (id === 'rayo') { const dir = x + 2 < T.w ? 1 : -1, zz = [0, 1, 2, 1]; for (let j = 0; j < T.h; j++) out.push([x + dir * zz[j % 4], j]); }   // zigzag de arriba abajo
     else if (id === 'ola') for (let i = x - 1; i <= x + 1; i++) { if (i >= 0 && i < T.w) for (let j = 0; j < T.h; j++) out.push([i, j]); }   // 0.2.5: Ola de Njord (3 columnas)
-    else if (id === 'catapulta') for (let j = y - 2; j <= y + 2; j++) for (let i = x - 2; i <= x + 2; i++) if (dentro(T, i, j)) out.push([i, j]);
+    else if (id === 'catapulta') { for (let j = y - 2; j <= y + 2; j++) for (let i = x - 2; i <= x + 2; i++) if (dentro(T, i, j)) out.push([i, j]); }
+    // 0.2.9: Edad Media (ariete: fila), Japón (samurái: cruz completa; kamikaze: 2 filas), Piratas (cañonazo: 3×3; ancla: columna)
+    else if (id === 'ariete') for (let i = 0; i < T.w; i++) out.push([i, y]);
+    else if (id === 'samurai') { for (let i = 0; i < T.w; i++) out.push([i, y]); for (let j = 0; j < T.h; j++) if (j !== y) out.push([x, j]); }
+    else if (id === 'kamikaze') { const y2 = y + 1 < T.h ? y + 1 : y - 1; for (const j of [y, y2]) for (let i = 0; i < T.w; i++) out.push([i, j]); }
+    else if (id === 'canonazo') for (let j = y - 1; j <= y + 1; j++) for (let i = x - 1; i <= x + 1; i++) { if (dentro(T, i, j)) out.push([i, j]); }
+    else if (id === 'ancla') for (let j = 0; j < T.h; j++) out.push([x, j]);
     return out;
   }
   // Rompe las celdas (cubos fuera, piedras/arenisca −1 golpe, reliquias se activan)
-  function romperArea(T, celdas, tipo = 'habilidad') {
+  function romperArea(T, celdas, tipo = 'habilidad', opc = {}) {
     const R = vacioR(tipo), quitar = new Map(), golpear = new Set();
+    if (opc.ariete) R.ariete = true;
     golpearCeldas(T, celdas, quitar, golpear, R);
-    if (!quitar.size && !golpear.size) return null;
+    const muros = R.murosGolpe; delete R.murosGolpe; delete R.ariete;
+    if (!quitar.size && !golpear.size && !(muros && muros.size)) return null;
+    if (muros) { R.muros = []; for (const k of muros) { const m = T.celdas[k]; m.v--; const rota = m.v <= 0; R.muros.push({ x: k % T.w, y: Math.floor(k / T.w), id: m.id, rota, v: m.v }); if (rota) { T.celdas[k] = null; R.eliminados.push({ x: k % T.w, y: Math.floor(k / T.w), id: m.id, t: 'muro' }); } } }
     aplicar(T, quitar, golpear, R); caerYRellenar(T, R); R.barajado = asegurarJugada(T);
     return R;
   }
-  const usarHabilidad = (T, id, x, y) => (id === 'estampida' || dentro(T, x, y)) ? romperArea(T, areaHabilidad(T, id, x, y)) : null;
+  // 0.2.9: rompe n cubos libres al azar (Lluvia de flechas: 10; Ladrido sónico de Peaky). Nunca toca murallas ni obstáculos
+  function romperCubosAzar(T, n, tipo = 'habilidad') {
+    const libres = []; T.celdas.forEach((v, i) => { if (libre(v)) libres.push(i); });
+    const quitar = new Map();
+    for (let k = 0; k < n && libres.length; k++) { const i = libres.splice(entero(T.az, libres.length), 1)[0]; quitar.set(i, T.celdas[i]); }
+    if (!quitar.size) return null;
+    const R = vacioR(tipo); aplicar(T, quitar, new Set(), R); caerYRellenar(T, R); R.barajado = asegurarJugada(T);
+    return R;
+  }
+  const usarHabilidad = (T, id, x, y) => id === 'flechas' ? romperCubosAzar(T, 10) : (id === 'estampida' || dentro(T, x, y)) ? romperArea(T, areaHabilidad(T, id, x, y), 'habilidad', { ariete: id === 'ariete' }) : null;
+  /* 0.2.9 · La marea (Piratas): la fila y se desplaza un paso (dir 1 = derecha, -1 = izquierda) y la pieza del borde da la vuelta.
+     Las murallas (si las hubiera) se quedan quietas. Devuelve { y, dir, movimientos, vuelta: id de la pieza que da la vuelta } */
+  function desplazarFila(T, y, dir) {
+    const xs = []; for (let x = 0; x < T.w; x++) if (!esMuro(celda(T, x, y))) xs.push(x);
+    if (xs.length < 2) return null;
+    const vals = xs.map(x => celda(T, x, y)), n = xs.length, out = { y, dir, movimientos: [], vuelta: null };
+    xs.forEach((x, i) => { const v = vals[((i - dir) % n + n) % n]; poner(T, x, y, v); if (v) out.movimientos.push({ id: v.id, a: [x, y] }); });
+    const borde = dir > 0 ? vals[n - 1] : vals[0]; out.vuelta = borde ? borde.id : null;
+    asegurarJugada(T);
+    return out;
+  }
   // Pintura: cambia el color de un cubo (no explota sola; luego se toca o desliza)
   function pintar(T, x, y, color) { const v = celda(T, x, y); if (!libre(v) || v.c === color || !T.colores.includes(color)) return false; v.c = color; return true; }
   // Copia ligera (para el jugador automático y pruebas)
@@ -382,7 +429,7 @@
   // Buen ojo: prueba cada jugada en una copia (sin azar real) y devuelve la que más rompe
   function mejorJugada(T) {
     const fijo = { siguiente: () => 0.5 }, cand = [];
-    for (let y = 0; y < T.h; y++) for (let x = 0; x < T.w; x++) { const c = celda(T, x, y); if (!c || c.t === 'piedra' || bloq(c)) continue;
+    for (let y = 0; y < T.h; y++) for (let x = 0; x < T.w; x++) { const c = celda(T, x, y); if (!c || c.t === 'piedra' || esMuro(c) || bloq(c)) continue;
       cand.push({ tipo: 'tocar', x, y });
       for (const [dx, dy] of [[1, 0], [0, 1]]) if (dentro(T, x + dx, y + dy)) cand.push({ tipo: 'deslizar', x, y, x2: x + dx, y2: y + dy }); }
     let mejor = null, val = 0;
@@ -395,6 +442,6 @@
     }
     return mejor;
   }
-  const API = { bloq, libre, rodear, extenderArena, contarArena, activarProximos, gruposGrandes, mejorJugada, areaHabilidad, romperArea, usarHabilidad, pintar, MIN_GRUPO, deslizar, clonar, lineasEn, areaCombo, crear, grupo, tocar, romper, ponerEspecial, petrificar, barajar, hayJugada, asegurarJugada, caerYRellenar, celda, contar, desdeTexto, especialPorTamano, areaEspecial, UMBRAL, ESPECIALES };
+  const API = { esMuro, romperCubosAzar, desplazarFila, golpeaVecino, bloq, libre, rodear, extenderArena, contarArena, activarProximos, gruposGrandes, mejorJugada, areaHabilidad, romperArea, usarHabilidad, pintar, MIN_GRUPO, deslizar, clonar, lineasEn, areaCombo, crear, grupo, tocar, romper, ponerEspecial, petrificar, barajar, hayJugada, asegurarJugada, caerYRellenar, celda, contar, desdeTexto, especialPorTamano, areaEspecial, UMBRAL, ESPECIALES };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else g.PBTablero = API;
 })(typeof window !== 'undefined' ? window : globalThis);
