@@ -12,7 +12,7 @@
   // 0.2.5: cubo bloqueado (hielo o cadena): no se mueve, no se toca ni forma grupo; un grupo al lado le quita un golpe, un especial lo libera de una vez
   // 0.3.0: + lazo del Oeste (lz: 2 entero, 1 deshilachado), engranaje oxidado de la Revolución industrial (eng: 2|1, el cubo NO cae)
   //        y campo de fuerza del Futuro (cf: 2 entero, 1 agrietado; si no se golpea en 3 movimientos se recarga)
-  const capaBloq = v => v.h > 0 || v.cad > 0 || v.sel > 0 || v.lz > 0 || v.eng > 0 || v.cf > 0;
+  const capaBloq = v => v.h > 0 || v.cad > 0 || v.sel > 0 || v.lz > 0 || v.eng > 0 || v.cf > 0 || v.bl > 0 || v.cand > 0;   // 0.3.2: cubo blindado (bl: 2|1) y candado (cand: 1) del Jefe infinito
   const bloq = v => !!v && v.t === 'cubo' && capaBloq(v);   // 0.2.9: + sello de Japón (sel)
   const libre = v => !!v && v.t === 'cubo' && !capaBloq(v);
   // 0.2.9: muralla de la Edad Media { t: 'muro', v: 2|1 }: fija (no cae), ningún grupo, reliquia ni habilidad la rompe; solo el Ariete la agrieta (2 golpes)
@@ -108,7 +108,7 @@
       for (const [dx, dy] of [[1, 0], [0, 1]]) { const b = celda(T, x + dx, y + dy), c = celda(T, x + 2 * dx, y + 2 * dy); if (libre(b) && libre(c)) { b.c = a.c; c.c = a.c; return hayJugada(T); } } }
     return hayJugada(T);
   }
-  function asegurarJugada(T) { return hayJugada(T) ? false : (barajar(T), true); }
+  function asegurarJugada(T) { if (T.sinBarajar) return !hayJugada(T); return hayJugada(T) ? false : (barajar(T), true); }   // 0.3.2: en el Jefe infinito no se baraja: sin jugadas = fin
 
   // Celdas afectadas por un especial en (x, y)
   function areaEspecial(T, e, x, y) {
@@ -181,15 +181,15 @@
       const p = T.celdas[k]; if (!p) continue;
       const x = k % T.w, y = Math.floor(k / T.w);
       if (bloq(p)) {   // hielo (2 golpes) o cadena (1); un especial lo libera de una vez
-        const tipo = p.h > 0 ? 'hielo' : p.sel > 0 ? 'sello' : p.lz > 0 ? 'lazo' : p.eng > 0 ? 'engranaje' : p.cf > 0 ? 'campo' : 'cadena';
+        const tipo = p.bl > 0 ? 'blindado' : p.cand > 0 ? 'candado' : p.h > 0 ? 'hielo' : p.sel > 0 ? 'sello' : p.lz > 0 ? 'lazo' : p.eng > 0 ? 'engranaje' : p.cf > 0 ? 'campo' : 'cadena';
         const total = golpear.t && golpear.t.has(k), fuerte = total || (golpear.f && golpear.f.has(k));
-        if (total) { p.h = 0; p.cad = 0; p.sel = 0; p.lz = 0; p.eng = 0; p.cf = 0; }
+        if (total) { p.bl = 0; p.cand = 0; p.h = 0; p.cad = 0; p.sel = 0; p.lz = 0; p.eng = 0; p.cf = 0; }
         else if (p.lz > 0) p.lz--;   // 0.3.0: el lazo aguanta las explosiones: cada golpe (grupo, reliquia o habilidad) quita solo uno
-        else if (fuerte) { p.h = 0; p.cad = 0; p.sel = 0; p.eng = 0; p.cf = 0; }
-        else if (p.h > 0) p.h--; else if (p.eng > 0) p.eng--; else if (p.cf > 0) p.cf--; else { p.cad = 0; p.sel = 0; }
+        else if (fuerte) { p.bl = 0; p.cand = 0; p.h = 0; p.cad = 0; p.sel = 0; p.eng = 0; p.cf = 0; }
+        else if (p.bl > 0) p.bl--; else if (p.h > 0) p.h--; else if (p.eng > 0) p.eng--; else if (p.cf > 0) p.cf--; else { p.cand = 0; p.cad = 0; p.sel = 0; }
         if (p.cf > 0) p.cfT = 0;
-        const suelto = !capaBloq(p); if (suelto) { delete p.h; delete p.cad; delete p.sel; delete p.lz; delete p.eng; delete p.cf; delete p.cfT; }
-        (R.bloqueos || (R.bloqueos = [])).push({ x, y, id: p.id, tipo, libre: suelto, v: p.h || p.lz || p.eng || p.cf || 0 });
+        const suelto = !capaBloq(p); if (suelto) { delete p.bl; delete p.cand; delete p.h; delete p.cad; delete p.sel; delete p.lz; delete p.eng; delete p.cf; delete p.cfT; }
+        (R.bloqueos || (R.bloqueos = [])).push({ x, y, id: p.id, tipo, libre: suelto, v: p.bl || p.h || p.lz || p.eng || p.cf || 0 });
         if (suelto) { R.liberados = R.liberados || {}; R.liberados[tipo] = (R.liberados[tipo] || 0) + 1; if (tipo !== 'cadena') R.piedrasRotas++; }
         continue;
       }
@@ -241,6 +241,7 @@
     for (let k = 0; k < n && libres.length > 2; k++) { const j = (opc.fila || opc.columna) ? 0 : entero(T.az, libres.length), i = libres.splice(j, 1)[0];
       if (tipo === 'hielo') T.celdas[i].h = 2; else if (tipo === 'sello') T.celdas[i].sel = 1;
       else if (tipo === 'lazo') T.celdas[i].lz = 2; else if (tipo === 'engranaje') T.celdas[i].eng = 2; else if (tipo === 'campo') { T.celdas[i].cf = 2; T.celdas[i].cfT = 0; }
+      else if (tipo === 'blindado') T.celdas[i].bl = 2; else if (tipo === 'candado') T.celdas[i].cand = 1;   // 0.3.2
       else T.celdas[i] = { id: nuevaId(), t: 'piedra', v: tipo === 'piedra2' ? 2 : 1, max: tipo === 'piedra2' ? 2 : 1 };
       out.push({ x: i % T.w, y: Math.floor(i / T.w), id: T.celdas[i].id, tipo }); }
     asegurarJugada(T);

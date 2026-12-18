@@ -527,7 +527,7 @@ img.ico-moneda { width: 20px; height: 20px; border-radius: 0; background: none; 
 /* 0.3.1: todas las etiquetas de los botones redondos del inicio con el estilo de «Cazadora de chuches» (misma fuente, amarillo, contorno y tamaño) */
 .ini-modo-etiqueta, .ini-icono > span { color: #FFE08A; font: 400 clamp(13px, 2vh, 17px) 'Alfa Slab One', var(--texto); -webkit-text-stroke: 1.2px #3a2208; paint-order: stroke fill; text-shadow: 0 2px 0 #2a1806, 0 0 4px #000; text-align: center; line-height: 1.15; }
 .ini-modo-etiqueta { max-width: 100%; }
-.ini-modo.proximamente .ini-modo-etiqueta, .ini-modo.bloqueada .ini-modo-etiqueta { color: #E8CE86; opacity: .82; }
+.ini-modo.proximamente .ini-modo-etiqueta, .ini-modo.bloqueada .ini-modo-etiqueta, .ini-icono.bloqueada > span { color: #E8CE86; opacity: .82; }
 /* 0.3.1: pastilla del precio de la Partida rápida bloqueada, sobre el icono (el PNG ya no la lleva) */
 #modo-rapida .ini-modo-boton { position: relative; }
 .rap-precio { position: absolute; left: 50%; top: 73%; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px 1px 8px; border-radius: 999px; background: rgba(18,20,26,.86); border: 1.5px solid #C8AA5A; color: #FFE28C; font: 400 clamp(12px, 1.9vh, 16px) 'Alfa Slab One', var(--texto); -webkit-text-stroke: .6px #3c280a; paint-order: stroke fill; text-shadow: 0 1px 2px #000; pointer-events: none; white-space: nowrap; box-shadow: 0 2px 4px rgba(0,0,0,.5); }
@@ -535,3 +535,60 @@ img.ico-moneda { width: 20px; height: 20px; border-radius: 0; background: none; 
 /* 0.3.1: margen para que «Próximamente» no roce el borde */
 .ini-modo-etiqueta { padding: 0 3px; box-sizing: border-box; max-width: 100%; }
 .ini-modos { padding: 0 6px; box-sizing: border-box; }
+
+/* 0.3.2 · Jefe infinito (Anubark) */
+.inf-pantalla { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 8px 14px 20px; overflow-y: auto; }
+.inf-anubark { width: min(52vw, 220px); height: auto; filter: drop-shadow(0 6px 14px rgba(0,0,0,.6)); }
+.inf-records { display: flex; gap: 18px; justify-content: center; padding: 8px 16px; color: #FFE08A; font-weight: 700; }
+.inf-medallas { display: flex; gap: 10px; justify-content: center; }
+.inf-medalla { display: flex; flex-direction: column; align-items: center; width: 76px; opacity: .38; filter: grayscale(.8); color: #FFE08A; }
+.inf-medalla.ganada { opacity: 1; filter: none; }
+.inf-medalla img { width: 64px; height: 64px; }
+.inf-medalla b { font-size: 13px; } .inf-medalla small { font-size: 11px; opacity: .85; }
+.pieza.cubo.con-candado::after { content: ''; position: absolute; left: 50%; top: 54%; width: 38%; height: 30%; transform: translate(-50%, -50%); background: linear-gradient(180deg, #e3c35a, #9a7420); border: 2px solid #4a3410; border-radius: 5px; box-shadow: 0 2px 4px rgba(0,0,0,.6); z-index: 2; }
+.pieza.cubo.con-candado::before { content: ''; position: absolute; left: 50%; top: 26%; width: 24%; height: 24%; transform: translateX(-50%); border: 3px solid #d9dde0; border-bottom: none; border-radius: 9px 9px 0 0; box-sizing: border-box; z-index: 2; }
+.jefe-caja { position: relative; }
+.inf-efecto { position: absolute; left: 50%; top: 50%; width: 150%; height: 150%; transform: translate(-50%, -50%); pointer-events: none; z-index: 5; }
+.modo-infinito .barra-vida .barra-relleno { background: linear-gradient(90deg, #f2c14e, #fff1b0); }
+.inf-record-hud { display: block; font-size: 11px; opacity: .85; }
+.fin-infinito .inf-medalla-fin { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.fin-infinito .inf-medalla-fin img { width: 96px; height: 96px; }
+.fin-infinito .inf-danio b { color: #FFE08A; font-size: 1.3em; }
+
+/* 0.3.2 · La Casa de Peaky */
+.pantalla-casa { display: flex; flex-direction: column; height: 100%; overflow: hidden; background: radial-gradient(circle at 50% 40%, #2a2018, #120d0a 85%); }
+.casa-chuches { gap: 5px; }
+.casa-escena { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 4px 8px; overflow: hidden; }
+.casa-lienzo { position: relative; height: 100%; max-width: 100%; aspect-ratio: 9 / 16; border-radius: 12px; overflow: hidden; box-shadow: 0 6px 20px rgba(0,0,0,.65); border: 1px solid rgba(255,224,138,.25); }
+.casa-fondo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; display: block; pointer-events: none; user-select: none; }
+.casa-hueco, .casa-peaky { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.casa-hueco.ancla-centro_abajo, .casa-peaky { align-items: flex-end; }
+.casa-hueco .casa-obj, .casa-peaky-img { position: relative; z-index: 1; max-width: 100%; max-height: 100%; width: 100%; height: 100%; object-fit: contain; pointer-events: none; user-select: none; }
+.casa-hueco.ancla-centro_abajo .casa-obj, .casa-peaky-img { object-position: center bottom; }
+.casa-hueco.seleccionado { outline: 2px dashed rgba(255,224,138,.85); outline-offset: 2px; border-radius: 10px; background: rgba(255,224,138,.08); }
+.casa-hueco.vacio .casa-vacio-marca { width: 22px; height: 22px; border-radius: 50%; border: 2px dashed rgba(255,224,138,.55); background: rgba(20,16,12,.38); margin-bottom: 12%; }
+.casa-hueco.vacio.seleccionado .casa-vacio-marca { border-color: #FFE08A; background: rgba(255,224,138,.22); }
+.casa-sombra { position: absolute; left: 50%; bottom: 2%; width: 82%; height: 22%; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(ellipse at center, rgba(0,0,0,.48) 0%, rgba(0,0,0,.18) 55%, rgba(0,0,0,0) 78%); pointer-events: none; z-index: 0; }
+.casa-sombra-peaky { width: 70%; height: 18%; bottom: 1%; }
+.casa-peaky:active .casa-peaky-img { transform: scale(.96); }
+.casa-panel { flex: 0 0 auto; margin: 4px 8px 8px; padding: 8px; display: flex; flex-direction: column; gap: 7px; }
+.casa-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.casa-tab { position: relative; padding: 4px 4px; border-radius: 8px; border: 1px solid rgba(255,255,255,.15); background: rgba(255,255,255,.06); color: #e8e0cf; font: 700 clamp(10px, 2.7vw, 12px) var(--texto); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.casa-tab.activo { background: linear-gradient(180deg, #d6a43e, #9f6f1d); color: #1b1205; border-color: #FFE08A; }
+.casa-tab.con-mueble::after { content: ''; position: absolute; top: 3px; right: 3px; width: 5px; height: 5px; border-radius: 50%; background: #74e08a; }
+.casa-tab.activo.con-mueble::after { background: #1b1205; }
+.casa-opciones { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.casa-opcion { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 4px; text-align: center; border: 1px solid rgba(255,255,255,.12); }
+.casa-opcion.equipada { border-color: #FFE08A; box-shadow: 0 0 0 1px rgba(255,224,138,.45) inset; }
+.casa-opcion.caro .btn { opacity: .6; }
+.casa-mini { width: 56px; height: 42px; object-fit: contain; }
+.casa-op-nombre { font-size: 12px; color: #FAF4E6; line-height: 1.1; }
+.casa-op-precio, .casa-op-estado { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; color: #FFE08A; min-height: 18px; }
+.casa-op-precio img { width: 15px; height: 15px; }
+.casa-op-estado { color: #8fe3a0; font-size: 11px; }
+.casa-opcion .btn { width: 100%; padding: 5px 4px; font-size: 12px; min-height: 0; }
+@media (max-height: 760px) {
+  .casa-panel { margin: 2px 6px 6px; padding: 6px; gap: 5px; }
+  .casa-mini { width: 46px; height: 34px; }
+  .casa-opcion { padding: 4px 3px; gap: 2px; }
+}
