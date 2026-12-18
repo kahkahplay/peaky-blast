@@ -10,10 +10,16 @@
   let sigId = 1;
   const nuevaId = () => sigId++;
   // 0.2.5: cubo bloqueado (hielo o cadena): no se mueve, no se toca ni forma grupo; un grupo al lado le quita un golpe, un especial lo libera de una vez
-  const bloq = v => !!v && v.t === 'cubo' && (v.h > 0 || v.cad > 0 || v.sel > 0);   // 0.2.9: + sello de Japón (sel)
-  const libre = v => !!v && v.t === 'cubo' && !(v.h > 0 || v.cad > 0 || v.sel > 0);
+  // 0.3.0: + lazo del Oeste (lz: 2 entero, 1 deshilachado), engranaje oxidado de la Revolución industrial (eng: 2|1, el cubo NO cae)
+  //        y campo de fuerza del Futuro (cf: 2 entero, 1 agrietado; si no se golpea en 3 movimientos se recarga)
+  const capaBloq = v => v.h > 0 || v.cad > 0 || v.sel > 0 || v.lz > 0 || v.eng > 0 || v.cf > 0;
+  const bloq = v => !!v && v.t === 'cubo' && capaBloq(v);   // 0.2.9: + sello de Japón (sel)
+  const libre = v => !!v && v.t === 'cubo' && !capaBloq(v);
   // 0.2.9: muralla de la Edad Media { t: 'muro', v: 2|1 }: fija (no cae), ningún grupo, reliquia ni habilidad la rompe; solo el Ariete la agrieta (2 golpes)
   const esMuro = v => !!v && v.t === 'muro';
+  // 0.3.0: casillas fijas (no caen y parten la columna): murallas y cubos con engranaje oxidado
+  const fijo = v => esMuro(v) || (!!v && v.t === 'cubo' && v.eng > 0);
+  const CAMPO_RECARGA = 3;   // movimientos sin golpear para que un campo agrietado vuelva a estar entero
   // Un grupo de color c golpea a su vecino: piedras, hielo y cadenas siempre; el sello solo si el grupo es de SU color
   const golpeaVecino = (p, c) => golpeable(p) && !(p.sel > 0 && p.c !== c);
   const golpeable = v => !!v && (v.t === 'piedra' || bloq(v));
@@ -37,6 +43,11 @@
     for (const [x, y] of (o.cadenas || [])) { const c = celda(T, x, y); if (c && c.t === 'cubo' && !c.h) c.cad = 1; }
     for (const [x, y] of (o.sellos || [])) { const c = celda(T, x, y); if (c && c.t === 'cubo' && !c.h && !c.cad) c.sel = 1; }
     for (const [x, y, v = 2] of (o.muros || [])) if (dentro(T, x, y)) poner(T, x, y, { id: nuevaId(), t: 'muro', v, max: 2 });
+    // 0.3.0: lazos (Oeste), engranajes oxidados (Revolución industrial) y campos de fuerza (Futuro), siempre sobre un cubo sin otra capa
+    const capa0 = c => c && c.t === 'cubo' && !capaBloq(c);
+    for (const [x, y] of (o.lazos || [])) { const c = celda(T, x, y); if (capa0(c)) c.lz = 2; }
+    for (const [x, y] of (o.engranajes || [])) { const c = celda(T, x, y); if (capa0(c)) c.eng = 2; }
+    for (const [x, y] of (o.campos || [])) { const c = celda(T, x, y); if (capa0(c)) { c.cf = 2; c.cfT = 0; } }
     asegurarJugada(T);
     return T;
   }
@@ -170,14 +181,20 @@
       const p = T.celdas[k]; if (!p) continue;
       const x = k % T.w, y = Math.floor(k / T.w);
       if (bloq(p)) {   // hielo (2 golpes) o cadena (1); un especial lo libera de una vez
-        const tipo = p.h > 0 ? 'hielo' : p.sel > 0 ? 'sello' : 'cadena';
-        if (golpear.f && golpear.f.has(k)) { p.h = 0; p.cad = 0; p.sel = 0; } else if (p.h > 0) p.h--; else { p.cad = 0; p.sel = 0; }
-        const suelto = !(p.h > 0) && !(p.cad > 0) && !(p.sel > 0); if (suelto) { delete p.h; delete p.cad; delete p.sel; }
-        (R.bloqueos || (R.bloqueos = [])).push({ x, y, id: p.id, tipo, libre: suelto, v: p.h || 0 });
-        if (suelto) { R.liberados = R.liberados || {}; R.liberados[tipo] = (R.liberados[tipo] || 0) + 1; if (tipo === 'hielo' || tipo === 'sello') R.piedrasRotas++; }
+        const tipo = p.h > 0 ? 'hielo' : p.sel > 0 ? 'sello' : p.lz > 0 ? 'lazo' : p.eng > 0 ? 'engranaje' : p.cf > 0 ? 'campo' : 'cadena';
+        const total = golpear.t && golpear.t.has(k), fuerte = total || (golpear.f && golpear.f.has(k));
+        if (total) { p.h = 0; p.cad = 0; p.sel = 0; p.lz = 0; p.eng = 0; p.cf = 0; }
+        else if (p.lz > 0) p.lz--;   // 0.3.0: el lazo aguanta las explosiones: cada golpe (grupo, reliquia o habilidad) quita solo uno
+        else if (fuerte) { p.h = 0; p.cad = 0; p.sel = 0; p.eng = 0; p.cf = 0; }
+        else if (p.h > 0) p.h--; else if (p.eng > 0) p.eng--; else if (p.cf > 0) p.cf--; else { p.cad = 0; p.sel = 0; }
+        if (p.cf > 0) p.cfT = 0;
+        const suelto = !capaBloq(p); if (suelto) { delete p.h; delete p.cad; delete p.sel; delete p.lz; delete p.eng; delete p.cf; delete p.cfT; }
+        (R.bloqueos || (R.bloqueos = [])).push({ x, y, id: p.id, tipo, libre: suelto, v: p.h || p.lz || p.eng || p.cf || 0 });
+        if (suelto) { R.liberados = R.liberados || {}; R.liberados[tipo] = (R.liberados[tipo] || 0) + 1; if (tipo !== 'cadena') R.piedrasRotas++; }
         continue;
       }
       if (p.t !== 'piedra') continue;
+      if (golpear.t && golpear.t.has(k)) p.v = 1;   // 0.3.0: el Rayo láser rompe los obstáculos de un golpe
       p.v--; const rota = p.v <= 0;
       R.piedras.push({ x, y, id: p.id, rota, arena: !!p.arena, v: p.v });
       if (p.arena) R.arena = (R.arena || 0) + 1;
@@ -190,8 +207,8 @@
     for (let x = 0; x < T.w; x++) {
       let fin = T.h - 1;
       while (fin >= 0) {
-        if (esMuro(celda(T, x, fin))) { fin--; continue; }
-        let ini = fin; while (ini > 0 && !esMuro(celda(T, x, ini - 1))) ini--;
+        if (fijo(celda(T, x, fin))) { fin--; continue; }
+        let ini = fin; while (ini > 0 && !fijo(celda(T, x, ini - 1))) ini--;
         let hueco = fin;
         for (let y = fin; y >= ini; y--) {
           const v = celda(T, x, y); if (!v) continue;
@@ -222,7 +239,9 @@
     if (opc.fila || opc.columna) { const eje = entero(T.az, opc.fila ? T.h : T.w), en = libres.filter(i => opc.fila ? Math.floor(i / T.w) === eje : i % T.w === eje); if (en.length >= 2) libres = en.concat(libres.filter(i => !en.includes(i)).slice(0, Math.max(0, n - en.length) + 3)); }
     const out = [];
     for (let k = 0; k < n && libres.length > 2; k++) { const j = (opc.fila || opc.columna) ? 0 : entero(T.az, libres.length), i = libres.splice(j, 1)[0];
-      if (tipo === 'hielo') T.celdas[i].h = 2; else if (tipo === 'sello') T.celdas[i].sel = 1; else T.celdas[i] = { id: nuevaId(), t: 'piedra', v: tipo === 'piedra2' ? 2 : 1, max: tipo === 'piedra2' ? 2 : 1 };
+      if (tipo === 'hielo') T.celdas[i].h = 2; else if (tipo === 'sello') T.celdas[i].sel = 1;
+      else if (tipo === 'lazo') T.celdas[i].lz = 2; else if (tipo === 'engranaje') T.celdas[i].eng = 2; else if (tipo === 'campo') { T.celdas[i].cf = 2; T.celdas[i].cfT = 0; }
+      else T.celdas[i] = { id: nuevaId(), t: 'piedra', v: tipo === 'piedra2' ? 2 : 1, max: tipo === 'piedra2' ? 2 : 1 };
       out.push({ x: i % T.w, y: Math.floor(i / T.w), id: T.celdas[i].id, tipo }); }
     asegurarJugada(T);
     return out;
@@ -284,8 +303,8 @@
       const kk = j * T.w + i, c = T.celdas[kk]; if (!c || quitar.has(kk)) continue;
       if (c.t === 'esp') activar(T, i, j, quitar, golpear, R);
       else if (c.t === 'muro') { if (R.ariete) (R.murosGolpe || (R.murosGolpe = new Set())).add(kk); }   // 0.2.9: solo el Ariete agrieta la muralla
-      else if (c.t === 'piedra') golpear.add(kk);
-      else if (bloq(c)) marcarFuerte(golpear, kk);
+      else if (c.t === 'piedra') { golpear.add(kk); if (R.laser) (golpear.t || (golpear.t = new Set())).add(kk); }
+      else if (bloq(c)) { marcarFuerte(golpear, kk); if (R.laser) (golpear.t || (golpear.t = new Set())).add(kk); }
       else quitar.set(kk, c);
     }
   }
@@ -357,14 +376,23 @@
     else if (id === 'kamikaze') { const y2 = y + 1 < T.h ? y + 1 : y - 1; for (const j of [y, y2]) for (let i = 0; i < T.w; i++) out.push([i, j]); }
     else if (id === 'canonazo') for (let j = y - 1; j <= y + 1; j++) for (let i = x - 1; i <= x + 1; i++) { if (dentro(T, i, j)) out.push([i, j]); }
     else if (id === 'ancla') for (let j = 0; j < T.h; j++) out.push([x, j]);
+    // 0.3.0: Oeste (bisontes: las 2 diagonales en X), Revolución industrial (vapor: 3 columnas de la casilla hacia arriba; cinta: el borde del tablero)
+    //        y Futuro (láser: 2 filas y 2 columnas en # alrededor de la casilla)
+    else if (id === 'bisontes') { out.push([x, y]); for (const [dx, dy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) for (let r = 1; dentro(T, x + dx * r, y + dy * r); r++) out.push([x + dx * r, y + dy * r]); }
+    else if (id === 'vapor') { for (let i = x - 1; i <= x + 1; i++) if (i >= 0 && i < T.w) for (let j = 0; j <= y; j++) out.push([i, j]); }
+    else if (id === 'cinta') { for (let i = 0; i < T.w; i++) { out.push([i, 0]); out.push([i, T.h - 1]); } for (let j = 1; j < T.h - 1; j++) { out.push([0, j]); out.push([T.w - 1, j]); } }
+    else if (id === 'laser') { const f = Math.max(0, Math.min(T.h - 3, y - 1)), c = Math.max(0, Math.min(T.w - 3, x - 1)), vistos = new Set();
+      for (const j of [f, f + 2]) for (let i = 0; i < T.w; i++) { vistos.add(j * T.w + i); out.push([i, j]); }
+      for (const i of [c, c + 2]) for (let j = 0; j < T.h; j++) if (!vistos.has(j * T.w + i)) out.push([i, j]); }
     return out;
   }
   // Rompe las celdas (cubos fuera, piedras/arenisca −1 golpe, reliquias se activan)
   function romperArea(T, celdas, tipo = 'habilidad', opc = {}) {
     const R = vacioR(tipo), quitar = new Map(), golpear = new Set();
     if (opc.ariete) R.ariete = true;
+    if (opc.laser) R.laser = true;
     golpearCeldas(T, celdas, quitar, golpear, R);
-    const muros = R.murosGolpe; delete R.murosGolpe; delete R.ariete;
+    const muros = R.murosGolpe; delete R.murosGolpe; delete R.ariete; delete R.laser;
     if (!quitar.size && !golpear.size && !(muros && muros.size)) return null;
     if (muros) { R.muros = []; for (const k of muros) { const m = T.celdas[k]; m.v--; const rota = m.v <= 0; R.muros.push({ x: k % T.w, y: Math.floor(k / T.w), id: m.id, rota, v: m.v }); if (rota) { T.celdas[k] = null; R.eliminados.push({ x: k % T.w, y: Math.floor(k / T.w), id: m.id, t: 'muro' }); } } }
     aplicar(T, quitar, golpear, R); caerYRellenar(T, R); R.barajado = asegurarJugada(T);
@@ -379,11 +407,38 @@
     const R = vacioR(tipo); aplicar(T, quitar, new Set(), R); caerYRellenar(T, R); R.barajado = asegurarJugada(T);
     return R;
   }
-  const usarHabilidad = (T, id, x, y) => id === 'flechas' ? romperCubosAzar(T, 10) : (id === 'estampida' || dentro(T, x, y)) ? romperArea(T, areaHabilidad(T, id, x, y), 'habilidad', { ariete: id === 'ariete' }) : null;
+  const usarHabilidad = (T, id, x, y) => id === 'flechas' ? romperCubosAzar(T, 10) : id === 'teletransporte' ? teletransporte(T, x, y) : id === 'herradura' ? herradura(T)
+    : (id === 'estampida' || id === 'cinta' || dentro(T, x, y)) ? romperArea(T, areaHabilidad(T, id, x, y), 'habilidad', { ariete: id === 'ariete', laser: id === 'laser' }) : null;
+  /* 0.3.0 · Teletransporte (Futuro): todos los cubos libres del color del cubo tocado se teletransportan a su lado y explotan como UN grupo:
+     golpean lo que rodea a cada uno y crean en la casilla tocada la reliquia que toque por tamaño (5 cohete, 7 bomba, 9+ disco). */
+  function teletransporte(T, x, y) {
+    const v = celda(T, x, y); if (!libre(v)) return null;
+    const R = vacioR('habilidad'), quitar = new Map(), golpear = new Set();
+    T.celdas.forEach((c, k) => { if (libre(c) && c.c === v.c) quitar.set(k, c); });
+    for (const k of quitar.keys()) { const i = k % T.w, j = Math.floor(k / T.w); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const p = celda(T, i + dx, j + dy); if (golpeaVecino(p, v.c)) golpear.add((j + dy) * T.w + i + dx); } }
+    R.tamano = quitar.size; R.color = v.c;
+    const e = especialPorTamano(quitar.size, 'h'); if (e) R.creado = { x, y, e };
+    aplicar(T, quitar, golpear, R);
+    if (R.creado) { const id = nuevaId(); poner(T, x, y, { id, t: 'esp', e }); R.creado.id = id; R.creados = [R.creado]; }
+    caerYRellenar(T, R); R.barajado = asegurarJugada(T); return R;
+  }
+  // 0.3.0 · Herradura de la suerte (Oeste): convierte 2 cubos libres al azar en reliquias (lazo horizontal/vertical o dinamita)
+  function herradura(T, n = 2) {
+    const libres = []; T.celdas.forEach((v, i) => { if (libre(v)) libres.push(i); }); if (!libres.length) return null;
+    const out = [];
+    for (let k = 0; k < n && libres.length; k++) { const i = libres.splice(entero(T.az, libres.length), 1)[0], e = ['cohete_h', 'cohete_v', 'bomba'][entero(T.az, 3)], id = nuevaId(); T.celdas[i] = { id, t: 'esp', e }; out.push({ x: i % T.w, y: Math.floor(i / T.w), id, e }); }
+    return { puestos: out };
+  }
+  // 0.3.0 · El campo de fuerza agrietado que no se golpea en CAMPO_RECARGA movimientos vuelve a estar entero. Devuelve los que se recargan
+  function recargarCampos(T) {
+    const out = [];
+    T.celdas.forEach((v, k) => { if (!v || v.t !== 'cubo' || v.cf !== 1) return; v.cfT = (v.cfT || 0) + 1; if (v.cfT > CAMPO_RECARGA) { v.cf = 2; v.cfT = 0; out.push({ x: k % T.w, y: Math.floor(k / T.w), id: v.id }); } });
+    return out;
+  }
   /* 0.2.9 · La marea (Piratas): la fila y se desplaza un paso (dir 1 = derecha, -1 = izquierda) y la pieza del borde da la vuelta.
      Las murallas (si las hubiera) se quedan quietas. Devuelve { y, dir, movimientos, vuelta: id de la pieza que da la vuelta } */
   function desplazarFila(T, y, dir) {
-    const xs = []; for (let x = 0; x < T.w; x++) if (!esMuro(celda(T, x, y))) xs.push(x);
+    const xs = []; for (let x = 0; x < T.w; x++) if (!fijo(celda(T, x, y))) xs.push(x);
     if (xs.length < 2) return null;
     const vals = xs.map(x => celda(T, x, y)), n = xs.length, out = { y, dir, movimientos: [], vuelta: null };
     xs.forEach((x, i) => { const v = vals[((i - dir) % n + n) % n]; poner(T, x, y, v); if (v) out.movimientos.push({ id: v.id, a: [x, y] }); });
@@ -442,6 +497,6 @@
     }
     return mejor;
   }
-  const API = { esMuro, romperCubosAzar, desplazarFila, golpeaVecino, bloq, libre, rodear, extenderArena, contarArena, activarProximos, gruposGrandes, mejorJugada, areaHabilidad, romperArea, usarHabilidad, pintar, MIN_GRUPO, deslizar, clonar, lineasEn, areaCombo, crear, grupo, tocar, romper, ponerEspecial, petrificar, barajar, hayJugada, asegurarJugada, caerYRellenar, celda, contar, desdeTexto, especialPorTamano, areaEspecial, UMBRAL, ESPECIALES };
+  const API = { fijo, capaBloq, CAMPO_RECARGA, teletransporte, herradura, recargarCampos, esMuro, romperCubosAzar, desplazarFila, golpeaVecino, bloq, libre, rodear, extenderArena, contarArena, activarProximos, gruposGrandes, mejorJugada, areaHabilidad, romperArea, usarHabilidad, pintar, MIN_GRUPO, deslizar, clonar, lineasEn, areaCombo, crear, grupo, tocar, romper, ponerEspecial, petrificar, barajar, hayJugada, asegurarJugada, caerYRellenar, celda, contar, desdeTexto, especialPorTamano, areaEspecial, UMBRAL, ESPECIALES };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else g.PBTablero = API;
 })(typeof window !== 'undefined' ? window : globalThis);

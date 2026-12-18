@@ -15,8 +15,12 @@
   const DB = g.KKDB.crear({ nombre: 'peakyblast', version: 1 });
   let perfil = J.perfilNuevo(), pantalla = 'inicio', capaAbierta = null;
   const guardar = () => DB.setMeta('perfil', JSON.parse(JSON.stringify(perfil))).catch(() => { });
+  // 0.3.1: modo prueba oculto (kk-modo-prueba): 7 toques en la versión de Ajustes; partida aparte con todo desbloqueado
+  const MP = g.KKModoPrueba ? g.KKModoPrueba.crear({ leer: k => DB.getMeta(k), escribir: (k, v) => DB.setMeta(k, v) }) : null;
   function toast(t, ms = 1600) { const d = $('#toast'); d.textContent = t; d.dataset.ultimo = (d.dataset.ultimo || '') + ' | ' + t; d.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { d.hidden = true; }, ms); }
-  const monedasEl = () => el('div', { class: 'monedas', id: 'monedas' }, el('span', { class: 'ico-moneda' }), String(perfil.monedas));
+  // 0.3.1: moneda de Camachin (huella de perro) en lugar del círculo CSS provisional
+  const icoMoneda = () => el('img', { class: 'ico-moneda', src: 'img/moneda/moneda.png', alt: '', draggable: 'false' });
+  const monedasEl = () => el('div', { class: 'monedas', id: 'monedas' }, icoMoneda(), String(perfil.monedas));
   function cabecera(titulo, volver) {
     return el('header', { class: 'cabecera panel' }, boton('‹', 'btn-volver', volver, 'btn-redondo'), el('h1', { text: titulo }), monedasEl());
   }
@@ -61,31 +65,99 @@
     'Los niveles van seguidos y los movimientos que te sobran pasan al siguiente. Cada 10 niveles hay un jefe.',
     'Ganas 1 Peaky chuche por cada nivel superado y 5 por cada jefe.',
     'Si te quedas sin movimientos puedes seguir una sola vez por partida pagando 150 monedas, con 3 movimientos más.']);
+  // ---------- 0.3.0 · Partida rápida ----------
+  const icoEstrellaR = () => (A.rapida || {}).estrella32 ? el('img', { class: 'ico-estrella-rap', src: A.rapida.estrella32, alt: 'estrellas' }) : el('span', { class: 'ico-estrella-rap prov', text: '★' });
+  const infoRapida = () => panelInfo('Partida rápida', 'info-rapida', [
+    'Se desbloquea una sola vez pagando ' + J.RAPIDA.precio + ' monedas.',
+    'Mapas cortos de ' + J.RAPIDA.movs[0] + ' a ' + J.RAPIDA.movs[1] + ' movimientos, uno detrás de otro. Arriba ves el número de mapa: cuenta todos los que juegas, aunque pierdas.',
+    'Sin mapa, sin jefes y sin contar para Peaky aventuras.',
+    'Cada mapa ganado da de 1 a 3 estrellas (solo para presumir): intenta batir tu récord de estrellas en una partida.',
+    'Premios: de cada ' + J.RAPIDA.tanda + ' mapas ganados, ' + (J.RAPIDA.tanda - J.RAPIDA.chuchesTanda) + ' dan ' + J.RAPIDA.monedas + ' monedas y 1 da una Peaky chuche (al azar).',
+    'Ayudas: solo las 3 comunes (martillo, bomba y barajar) y las habilidades del árbol.',
+    'Al terminar cada mapa eliges «Siguiente» o «Salir».']);
+  function dialogoDesbloqueoRapida() {
+    const alcanza = perfil.monedas >= J.RAPIDA.precio;
+    abrirCapa(el('div', { class: 'desbloqueo-rapida', id: 'desbloqueo-rapida' }, el('h2', { text: 'Partida rápida' }),
+      (A.rapida || {}).icono ? el('img', { class: 'rap-icono-grande', src: A.rapida.icono, alt: '' }) : null,
+      el('p', { text: 'Mapas cortos y seguidos para jugar un rato. Se desbloquea para siempre.' }),
+      el('p', { class: 'premio' }, icoMoneda(), ' ' + J.RAPIDA.precio + ' monedas'),
+      alcanza ? null : el('p', { class: 'nota', id: 'rap-faltan', text: 'Te faltan ' + (J.RAPIDA.precio - perfil.monedas) + ' monedas.' }),
+      el('div', { class: 'botones' }, boton('Cancelar', 'btn-cancelar-rapida', cerrarCapa), boton('Desbloquear', 'btn-desbloquear-rapida', () => {
+        if (!J.desbloquearRapida(perfil)) { S.efecto('error'); return toast('No tienes monedas suficientes'); }
+        S.efecto('victoria'); guardar(); cerrarCapa(); ir('inicio'); toast('¡Partida rápida desbloqueada!', 2200);
+      }, 'principal' + (alcanza ? '' : ' apagado')))));
+  }
+  let RS = null;   // sesión de la Partida rápida en curso: { mapas, estrellas, ganados }
+  function empezarRapida() { if (!J.rapidaDesbloqueada(perfil)) return dialogoDesbloqueoRapida(); S.arrancar(); RS = { mapas: 0, estrellas: 0, ganados: 0 }; ir('nivel', { rapida: true }); }
+  function victoriaRapida() {
+    const r = aplicarVictoria(), R = J.rapidaDe(perfil); S.efecto('victoria');
+    abrirCapa(el('div', { class: 'victoria', id: 'victoria-rapida' }, el('h2', { text: '¡Mapa ' + r.mapa + ' superado!' }),
+      el('div', { class: 'estrellas-grandes rap-estrellas', id: 'estrellas-rapida', 'data-estrellas': r.estrellas }, [1, 2, 3].map(i => el('i', { class: i <= r.estrellas ? 'si' : 'no', style: 'animation-delay:' + (i * 0.18) + 's' }, ''))),
+      el('p', { class: 'puntos-victoria', id: 'rap-sesion' }, icoEstrellaR(), ' ' + RS.estrellas + ' en esta partida · récord ' + (R.recordSesion || 0)),
+      r.record && RS.ganados > 1 ? el('p', { class: 'nota', id: 'rap-record', text: '¡Nuevo récord de estrellas!' }) : null,
+      r.chuche ? el('p', { class: 'premio', id: 'premio-rapida' }, icoChuche(), '+1 Peaky chuche') : el('p', { class: 'premio', id: 'premio-rapida' }, icoMoneda(), '+' + r.monedas + ' monedas'),
+      el('div', { class: 'botones' }, boton('Salir', 'btn-salir-rapida', () => ir('inicio')), boton('Siguiente', 'btn-siguiente-rapida', () => ir('nivel', { rapida: true }), 'principal'))), () => ir('inicio'));
+  }
+  function derrotaRapida() {
+    if (!P.resultado) { P.resultado = J.terminarMapaRapida(perfil, P, RS); guardar(); }
+    S.efecto('derrota'); const R = J.rapidaDe(perfil);
+    abrirCapa(el('div', { class: 'derrota', id: 'derrota-rapida' }, el('h2', { text: 'Sin movimientos' }),
+      el('p', { text: 'El mapa ' + P.N.mapa + ' se te ha resistido.' }),
+      el('p', { class: 'nota', id: 'rap-sesion-derrota' }, icoEstrellaR(), ' ' + RS.estrellas + ' en esta partida · récord ' + (R.recordSesion || 0)),
+      el('div', { class: 'botones' }, boton('Salir', 'btn-salir-rapida', () => ir('inicio')), boton('Siguiente', 'btn-siguiente-rapida', () => ir('nivel', { rapida: true }), 'principal'))), () => ir('inicio'));
+  }
+  // ---------- 0.3.0 · Final del juego (al vencer a la Nave nodriza por primera vez) ----------
+  function pantallaFinal() {
+    S.efecto('victoria');
+    abrirCapa(el('div', { class: 'final-juego', id: 'final-juego' },
+      el('div', { class: 'final-confeti', 'aria-hidden': 'true' }, Array.from({ length: 24 }, (_, i) => el('i', { style: '--i:' + i }))),
+      el('img', { class: 'final-peaky', id: 'final-peaky', src: peakyDe(10), alt: 'Peaky lo celebra' }),
+      el('h2', { id: 'final-texto', text: '¡Ya has descubierto la historia de la humanidad! Juega libremente' }),
+      el('div', { class: 'botones' }, boton('Continuar', 'btn-final-continuar', creditosFinal, 'principal'))), creditosFinal);
+  }
+  function creditosFinal() {
+    perfil.finalVisto = true; guardar();
+    abrirCapa(el('div', { class: 'creditos-final', id: 'creditos-final' }, el('h2', { text: 'Peaky Blast' }),
+      el('div', { class: 'creditos-lista' },
+        el('p', {}, el('b', { text: 'Idea y diseño' }), el('br'), 'Jose Carlos (Kahkah)'), el('p', {}, el('b', { text: 'Con' }), el('br'), 'Peaky, Anabel y la familia'),
+        el('p', {}, el('b', { text: 'Arte' }), el('br'), 'Camachin'), el('p', {}, el('b', { text: 'Programación' }), el('br'), 'Programator'),
+        el('p', {}, el('b', { text: 'Música del mapa' }), el('br'), '«Tribal», de Of Far Different Nature (CC0)'),
+        el('p', { class: 'estudio' }, firmaVersion())),
+      el('p', { class: 'nota', id: 'final-modo-nuevo', text: '¡Has desbloqueado un hueco nuevo en el inicio! Muy pronto, un modo de juego nuevo.' }),
+      el('div', { class: 'botones' }, boton('Volver al mapa', 'btn-final-mapa', () => ir('mapa', 10), 'principal'))), () => ir('mapa', 10));
+  }
   // 0.2.7 · modos de juego del inicio (fila de 3 iconos redondos). Para activar un modo nuevo: rellena su hueco con id, icono, etiqueta, abierto(), ir() e info().
   function modosInicio() {
-    const C6 = A.cazadora || {}, abierta = J.cazadoraDesbloqueada(perfil);
+    const C6 = A.cazadora || {}, abierta = J.cazadoraDesbloqueada(perfil), AR = A.rapida || {}, rapAbierta = J.rapidaDesbloqueada(perfil), fin = J.juegoTerminado(perfil);
     const pronto = { id: 'proximamente', proximamente: true, etiqueta: 'Próximamente', icono: C6.proximamente || null };
     return [
-      Object.assign({}, pronto, { id: 'proximamente-1' }),
+      // 0.3.0: Partida rápida en el primer hueco (se desbloquea una vez con monedas)
+      { id: 'rapida', etiqueta: 'Partida rápida', icono: rapAbierta ? AR.icono : AR.iconoBloqueado, abierto: () => rapAbierta, bloqueo: 'Desbloquéala por ' + J.RAPIDA.precio + ' monedas', alBloqueado: dialogoDesbloqueoRapida, ir: empezarRapida, info: infoRapida },
       { id: 'cazadora', etiqueta: 'Cazadora de chuches', icono: abierta ? C6.icono : C6.iconoBloqueado, abierto: () => abierta, bloqueo: 'Se desbloquea al pasar Grecia y Roma', ir: () => { S.arrancar(); ir('cazadora'); }, info: infoCazadora },
-      Object.assign({}, pronto, { id: 'proximamente-2' })
+      // 0.3.0: el tercer hueco sigue con candado hasta terminar Peaky aventuras (vencer a la Nave nodriza); después avisa de modo nuevo
+      Object.assign({}, pronto, { id: 'proximamente-2', bloqueado: !fin, nuevo: fin })
     ];
   }
   function filaModos() {
     return el('div', { class: 'ini-modos', id: 'ini-modos' }, modosInicio().map(M => {
-      if (M.proximamente) return el('div', { class: 'ini-modo proximamente', id: 'modo-' + M.id },
-        el('button', { class: 'ini-modo-boton', 'aria-label': 'Próximamente', onclick: () => { S.efecto('clic'); toast('Muy pronto'); } },
+      if (M.proximamente) return el('div', { class: 'ini-modo proximamente' + (M.bloqueado ? ' bloqueada' : '') + (M.nuevo ? ' nuevo' : ''), id: 'modo-' + M.id },
+        el('button', { class: 'ini-modo-boton', 'aria-label': 'Próximamente', onclick: () => { if (M.bloqueado) { S.efecto('error'); return toast('Se desbloquea al terminar Peaky aventuras'); } S.efecto('clic'); toast(M.nuevo ? '¡Modo nuevo en camino! Llegará en una próxima versión' : 'Muy pronto', 2200); } },
           M.icono ? el('img', { src: M.icono, alt: '', draggable: 'false' }) : el('span', { class: 'modo-prov', text: '?' })),
+        M.bloqueado ? el('span', { class: 'candado modo-candado', id: 'candado-' + M.id }) : null,
+        M.nuevo ? el('span', { class: 'modo-nuevo', id: 'nuevo-' + M.id, text: '¡Nuevo!' }) : null,
         el('span', { class: 'ini-modo-etiqueta', text: M.etiqueta }));
       const abierto = M.abierto();
       return el('div', { class: 'ini-modo' + (abierto ? '' : ' bloqueada'), id: 'modo-' + M.id },
-        el('button', { class: 'ini-modo-boton', id: 'btn-' + M.id, 'aria-label': M.etiqueta, onclick: () => { if (!abierto) { S.efecto('error'); return toast(M.bloqueo); } M.ir(); } },
-          M.icono ? el('img', { src: M.icono, alt: '', draggable: 'false' }) : el('span', { class: 'modo-prov' }, icoChuche())),
+        el('button', { class: 'ini-modo-boton', id: 'btn-' + M.id, 'aria-label': M.etiqueta, onclick: () => { if (!abierto) { if (M.alBloqueado) { S.efecto('clic'); return M.alBloqueado(); } S.efecto('error'); return toast(M.bloqueo); } M.ir(); } },
+          M.icono ? el('img', { src: M.icono, alt: '', draggable: 'false' }) : el('span', { class: 'modo-prov' }, icoChuche()),
+          M.id === 'rapida' && !abierto ? el('span', { class: 'rap-precio', id: 'rap-precio', 'aria-hidden': 'true' }, String(J.RAPIDA.precio), icoMoneda()) : null),   // 0.3.1: precio con la moneda nueva, dibujado por código (antes iba pintado en el PNG con la chuche)
         M.info ? botonInfo('btn-info-' + M.id, M.info, 'Normas de ' + M.etiqueta) : null,
         el('span', { class: 'ini-modo-etiqueta', text: M.etiqueta }),
-        abierto || !M.bloqueo ? null : el('span', { class: 'caz-bloqueo', id: 'caz-bloqueo', text: M.bloqueo }));
+        abierto || !M.bloqueo ? null : el('span', { class: 'caz-bloqueo', id: M.id === 'cazadora' ? 'caz-bloqueo' : 'bloqueo-' + M.id, text: M.bloqueo }));
     }));
   }
+  // 0.3.1: en el inicio, el nivel por el que va el jugador en Peaky aventuras
+  function textoNivelActual() { const m = J.mundoActual(perfil); return J.juegoTerminado(perfil) ? '¡Aventura completada!' : 'Mundo ' + m + ' · Nivel ' + J.nivelActual(perfil, m); }
   function inicio7(m) {
     const I = A.inicio, C6 = A.cazadora || {}, abierta = J.cazadoraDesbloqueada(perfil);
     const cel = (id, txt, ico, f) => el('button', { class: 'ini-icono', id, 'aria-label': txt, onclick: f }, el('img', { src: I.iconos[ico], alt: '', draggable: 'false' }), el('span', { text: txt }));
@@ -95,7 +167,7 @@
     m.append(el('div', { class: 'inicio inicio5 inicio7', style: '--fondo-inicio:url("' + absUrl(I.fondo) + '")' },
       el('div', { class: 'ini-logo' }, el('img', { class: 'logo', src: A.logo, alt: 'Peaky Blast' })),
       el('div', { class: 'ini-boton-caja' },
-        el('button', { class: 'ini-jugar', id: 'btn-jugar', 'aria-label': 'Peaky aventuras', onclick: () => { S.arrancar(); ir('mundos'); } }, el('img', { src: I.boton, alt: '', draggable: 'false' }), el('span', { class: 'ini-jugar-texto', text: 'Peaky aventuras' })),
+        el('button', { class: 'ini-jugar', id: 'btn-jugar', 'aria-label': 'Peaky aventuras', onclick: () => { S.arrancar(); ir('mundos'); } }, el('img', { src: I.boton, alt: '', draggable: 'false' }), el('span', { class: 'ini-jugar-texto' }, el('span', { text: 'Peaky aventuras' }), el('small', { class: 'ini-nivel', id: 'ini-nivel', text: textoNivelActual() }))),
         botonInfo('btn-info-aventuras', infoAventuras, 'Qué es Peaky aventuras')),
       filaModos(),
       el('div', { class: 'ini-rejilla' },
@@ -219,18 +291,20 @@
       el('ul', { class: 'objetivos-lista' }, N.objetivos.map(o => el('li', {}, textoObjetivo(o, mundo)))),
       mecanicaNivel(N) ? el('p', { class: 'nota mecanica', id: 'pre-mecanica', text: mecanicaNivel(N) }) : null,
       J0 && J.ATAQUES[J0.ataque || ''] ? el('p', { class: 'nota', id: 'pre-ataque', text: 'Su ataque: ' + J.ATAQUES[J0.ataque] + '.' }) : null,
-      el('p', { class: 'nota', id: 'pre-movs' }, N.movimientos + ' movimientos · ', el('span', { class: 'ico-moneda' }), ' ' + N.monedas + ' + ' + Math.round(10 * J.MODOS[modo].monedas) + ' por hueso'),
+      el('p', { class: 'nota', id: 'pre-movs' }, N.movimientos + ' movimientos · ', icoMoneda(), ' ' + N.monedas + ' + ' + Math.round(10 * J.MODOS[modo].monedas) + ' por hueso'),
       el('div', { class: 'botones' }, boton('Cerrar', 'btn-cerrar', cerrarCapa), boton('¡Jugar!', 'btn-jugar-nivel', () => ir('nivel', N), 'principal'))));
   }
 
   // 0.2.9: aviso de la mecánica en el pre-nivel (solo cuando el nivel la tiene)
-  const mecanicaNivel = N => (N.muros && N.muros.length) ? J.MECANICAS[5] : (N.sellos && N.sellos.length) ? J.MECANICAS[6] : N.marea ? J.MECANICAS[7] : null;
+  const mecanicaNivel = N => (N.muros && N.muros.length) ? J.MECANICAS[5] : (N.sellos && N.sellos.length) ? J.MECANICAS[6] : N.marea ? J.MECANICAS[7] : (N.lazos && N.lazos.length) ? J.MECANICAS[8] : (N.engranajes && N.engranajes.length) ? J.MECANICAS[9] : (N.campos && N.campos.length) ? J.MECANICAS[10] : null;
   // ---------- nivel ----------
   let P = null, bloqueado = false, potSel = null, elems = new Map(), nodosN = null, habs = [];
   function nivel(m, N) {
-    const enCaz = !!(N && (N.cazadora || N.cazSiguiente));
+    const enCaz = !!(N && (N.cazadora || N.cazSiguiente)), enRap = !!(N && N.rapida);
     if (enCaz && !CZ) return ir('inicio');
-    if (N && N.cazSiguiente) { P = J.siguienteNivelCazadora(CZ); N = P.N; }
+    if (enRap && (!RS || !J.rapidaDesbloqueada(perfil))) return ir('inicio');
+    if (enRap) { P = J.empezarMapaRapida(perfil); N = P.N; guardar(); }   // el contador «Mapa N» sube al empezar (cuenta aunque pierdas)
+    else if (N && N.cazSiguiente) { P = J.siguienteNivelCazadora(CZ); N = P.N; }
     else if (enCaz) P = J.crearPartidaCazadora(CZ, 0);
     else P = J.crearPartida(N, PRUEBAS && Q.get('semilla') ? Q.get('semilla') : (PRUEBAS ? N.semilla : Date.now()), { arbol: J.arbolDe(perfil), mejoras: J.mejorasDe(perfil) });
     bloqueado = false; potSel = null; elems = new Map();
@@ -240,7 +314,8 @@
       : el('div', { class: 'puntos', id: 'puntos' }, el('small', { text: 'Puntos' }), el('b', { id: 'objetivo-puntos' }),
         el('span', { class: 'objetivo-linea', id: 'objetivo-linea' }, el('span', { id: 'objetivo-texto' }), el('span', { class: 'estrella-obj', id: 'estrella-obj', text: '★' })),
         el('span', { class: 'barra-obj', id: 'barra-obj' }, el('i', {})),
-        el('span', { class: 'estrella-mov', id: 'estrella-mov', title: 'Estrella de movimientos: sobran 3 o más' }, el('span', { text: '★' }), el('small', { text: '3+ mov.' }))));
+        el('span', { class: 'estrella-mov', id: 'estrella-mov', title: 'Estrella de movimientos: sobran 3 o más' }, el('span', { text: '★' }), el('small', { text: '3+ mov.' })),
+        enRap ? el('span', { class: 'rap-hud', id: 'rap-hud', title: 'Estrellas de esta partida' }) : null));
     P.objetivoAvisado = false;
     if (P.jefe) {
       arriba.append(movs, el('div', { class: 'jefe-caja' },
@@ -253,8 +328,9 @@
       arriba.append(movs, el('img', { class: 'monster-img' + (enCaz && (A.cazadora || {}).icono ? ' peaky-cazadora' : ''), src: enCaz && (A.cazadora || {}).icono ? A.cazadora.icono : peakyDe(N.mundo), alt: 'Peaky' }), el('div', { class: 'objetivos', id: 'objetivos' }));
     }
     m.classList.add('mundo-' + N.mundo);
-    m.classList.toggle('dificil', !enCaz && N.modo === 'dificil');   // 0.2.7: brillo rojo del marco en difícil (historia)
-    const Mn = mundoDe(N.mundo); m.style.setProperty('--fondo-nivel', 'url("' + absUrl((A.fondosNivel && A.fondosNivel[N.mundo]) || A.tiras[Mn.tiras[0]]) + '")');
+    m.classList.toggle('dificil', !enCaz && !enRap && N.modo === 'dificil');
+    m.classList.toggle('modo-rapida', enRap);   // 0.2.7: brillo rojo del marco en difícil (historia)
+    const Mn = mundoDe(N.mundo); m.style.setProperty('--fondo-nivel', 'url("' + absUrl(enRap ? A.inicio.fondo : (A.fondosNivel && A.fondosNivel[N.mundo]) || A.tiras[Mn.tiras[0]]) + '")');   // 0.3.0: la rápida usa el fondo general del juego
     const marco = A.marcos && A.marcos[N.mundo];
     const tab = el('div', { class: 'tablero obst-' + (N.obstaculo || 'piedra'), id: 'tablero', style: '--w:' + P.T.w + ';--h:' + P.T.h });
     // 0.2: toque (grupo/especial) o deslizamiento (intercambio/combinación). Umbral: 20 px o el 30 % de la celda
@@ -269,22 +345,25 @@
     });
     const finToque = e => { if (!ini || e.pointerId !== ini.id) return; const t = ini; ini = null; if (!t.hecho && e.type === 'pointerup') tocarCelda(t.cx, t.cy); };
     tab.addEventListener('pointerup', finToque); tab.addEventListener('pointercancel', finToque);
-    habs = enCaz ? CZ.sel.slice() : J.habilidadesDe(perfil, N.mundo);
+    habs = enCaz ? CZ.sel.slice() : enRap ? J.COMUNES.slice() : J.habilidadesDe(perfil, N.mundo);
     const abajo = el('section', { class: 'zona-pot panel' },
       el('span', { class: 'zona-pot-titulo', text: 'Habilidades' }),
-      el('div', { class: 'pot-lista' + (habs.length > 4 ? ' muchas' : '') }, habs.map(id => el('button', { class: 'pot', id: 'pot-' + id, onclick: () => elegirPot(id) },
+      el('div', { class: 'pot-caja' }, el('div', { class: 'pot-lista', id: 'pot-lista' }, habs.map(id => el('button', { class: 'pot', id: 'pot-' + id, onclick: () => elegirPot(id) },
         el('span', { class: 'pot-ico' + (A.potenciadores[id] ? '' : ' ico-' + id) }, A.potenciadores[id] ? el('img', { src: A.potenciadores[id], alt: '' }) : null), el('span', { class: 'pot-nombre', text: J.HABILIDADES[id].corto || J.HABILIDADES[id].nombre }), el('span', { class: 'pot-num', id: 'pot-num-' + id }))),
-        J.tiene(P, 'buen_ojo') ? el('button', { class: 'pot buen-ojo', id: 'btn-buen-ojo', onclick: buenOjo }, el('span', { class: 'pot-ico' }, A.arbol && A.arbol.iconos ? el('img', { src: A.arbol.iconos.buen_ojo, alt: '' }) : '👁'), el('span', { class: 'pot-nombre', text: 'Buen ojo' })) : null),
+        J.tiene(P, 'buen_ojo') ? el('button', { class: 'pot buen-ojo', id: 'btn-buen-ojo', onclick: buenOjo }, el('span', { class: 'pot-ico' }, A.arbol && A.arbol.iconos ? el('img', { src: A.arbol.iconos.buen_ojo, alt: '' }) : '👁'), el('span', { class: 'pot-nombre', text: 'Buen ojo' })) : null)),
       );
     // 0.2: menú arriba a la derecha (fuera de la zona de gestos del sistema). Responde a pointerup y a click (sin repetir)
     const menu = el('button', { class: 'btn btn-redondo btn-menu', id: 'btn-pausa', 'aria-label': 'Menú' }, el('span', { class: 'ico-menu' }));
     let ultimoMenu = 0; const abrirMenu = () => { if (Date.now() - ultimoMenu < 400) return; ultimoMenu = Date.now(); S.efecto('clic'); pausa(); };
     menu.addEventListener('pointerup', abrirMenu); menu.addEventListener('click', abrirMenu);
-    m.append(el('div', { class: 'barra-nivel' }, el('span', { class: 'hueco' }), el('div', { class: 'nivel-titulo', text: enCaz ? 'Cazadora · Nivel ' + N.nivelCaz + (N.jefe ? ' · Jefe' : '') : (N.jefe ? (J.JEFES[N.jefe].mini ? 'Mini-jefe' : 'Jefe final') + ' · Nivel ' + N.n : 'Nivel ' + N.n) + (N.modo === 'dificil' ? ' · Difícil' : '') }), menu), arriba, ...(P.T.prox ? [el('div', { class: 'proximos-fila', id: 'proximos-fila' }, el('div', { class: 'proximos', id: 'proximos', title: 'Rastreadora: siguiente cubo de cada columna', style: '--w:' + P.T.w }))] : []), el('div', { class: 'tablero-marco' }, el('div', { class: 'marco-mundo marco-' + N.mundo + (marco ? ' con-arte' : ' provisional'), id: 'marco-tablero', style: marco ? '--marco:url("' + absUrl(marco.img) + '");--marco-corte:' + marco.corte + ';--marco-borde:' + marco.borde + 'px;--fuera-f:' + (marco.fuera || 0.8) : null }, tab)), abajo);
+    m.append(el('div', { class: 'barra-nivel' }, el('span', { class: 'hueco' }), el('div', { class: 'nivel-titulo', text: enRap ? 'Mapa ' + N.mapa : enCaz ? 'Cazadora · Nivel ' + N.nivelCaz + (N.jefe ? ' · Jefe' : '') : (N.jefe ? (J.JEFES[N.jefe].mini ? 'Mini-jefe' : 'Jefe final') + ' · Nivel ' + N.n : 'Nivel ' + N.n) + (N.modo === 'dificil' ? ' · Difícil' : '') }), menu), arriba, ...(P.T.prox ? [el('div', { class: 'proximos-fila', id: 'proximos-fila' }, el('div', { class: 'proximos', id: 'proximos', title: 'Rastreadora: siguiente cubo de cada columna', style: '--w:' + P.T.w }))] : []), el('div', { class: 'tablero-marco' }, el('div', { class: 'marco-mundo marco-' + N.mundo + (marco ? ' con-arte' : ' provisional'), id: 'marco-tablero', style: marco ? '--marco:url("' + absUrl(marco.img) + '");--marco-corte:' + marco.corte + ';--marco-borde:' + marco.borde + 'px;--fuera-f:' + (marco.fuera || 0.8) : null }, tab)), abajo);
     S.musica(N.jefe ? 'jefe' : 'mapa');
     if (nivelLS(P)) abajo.prepend(el('div', { class: 'ladrido-barra', id: 'ladrido-barra', title: 'Ladrido sónico' }, el('span', { class: 'ladrido-ico' }, A.mejoras && A.mejoras.ladrido_sonico ? el('img', { src: A.mejoras.ladrido_sonico, alt: '' }) : '📢'), el('span', { class: 'ladrido-pista' }, el('i', { id: 'ladrido-relleno' }))));
     pintarTablero(); pintarHud(); alinearProximos();
+    // 0.3.0: barra de habilidades deslizable (kk-barra-deslizable): no se encoge; si no caben, se desliza con el dedo y avisa con difuminado y flecha
+    if (g.KKBarraDeslizable) { barraPot = g.KKBarraDeslizable.montar($('#pot-lista'), { caja: $('#pot-lista').parentElement }); requestAnimationFrame(() => barraPot && barraPot.actualizar()); }
   }
+  let barraPot = null;
   const nivelLS = P => (P && P.mejoras && P.mejoras.ladrido_sonico) || 0;
   // 0.2.9 Rastreadora: la tira va justo encima del tablero, con el mismo ancho y posición que el tablero (una casilla por columna)
   let roProx = null;
@@ -297,6 +376,7 @@
   const pos = (x, y) => 'left:' + (x * 100 / P.T.w) + '%;top:' + (y * 100 / P.T.h) + '%';
   // 0.2.8: piezas especiales propias de la Cazadora: hueso (cohete), pelota (bomba) y chuche (disco, limpia un color)
   function piezaCazadora(e) {
+    if (P && P.rapida) return ((A.rapida || {}).especiales || {})[e] || null;   // 0.3.0: cohete h/v, bomba y disco de la Partida rápida
     if (!P || !P.cazadora) return null;
     const C6 = A.cazadora || {};
     if (e === 'cohete_h' || e === 'cohete_v') return A.arbol && A.arbol.hueso;
@@ -313,14 +393,15 @@
     elems.set(v.id, d); $('#tablero').append(d); return d;
   }
   // 0.2.5: capas encima del cubo (hielo entero/agrietado, cadena) y arena
-  const capaSrc = v => !A.capas ? null : v.h >= 2 ? A.capas.hielo2 : v.h === 1 ? A.capas.hielo1 : v.cad ? A.capas.cadena : v.sel ? A.capas.sello : null;
+  const capaSrc = v => !A.capas ? null : v.h >= 2 ? A.capas.hielo2 : v.h === 1 ? A.capas.hielo1 : v.cad ? A.capas.cadena : v.sel ? A.capas.sello
+    : v.lz > 0 ? A.capas['lazo' + (v.lz >= 2 ? 2 : 1)] : v.eng > 0 ? A.capas['engranaje' + (v.eng >= 2 ? 2 : 1)] : v.cf > 0 ? A.capas['campo' + (v.cf >= 2 ? 2 : 1)] : null;   // 0.3.0: lazo, engranaje y campo de fuerza
   const imgMuro = v => v.v < 2 ? A.muro.agrietada : A.muro.entera;
   function capa(d, v) {
-    d.classList.toggle('helado', v.h > 0); d.classList.toggle('agrietado', v.h === 1); d.classList.toggle('encadenado', v.cad > 0); d.classList.toggle('sellado', v.sel > 0);
+    d.classList.toggle('helado', v.h > 0); d.classList.toggle('agrietado', v.h === 1); d.classList.toggle('encadenado', v.cad > 0); d.classList.toggle('sellado', v.sel > 0); d.classList.toggle('atado', v.lz > 0); d.classList.toggle('clavado', v.eng > 0); d.classList.toggle('campo', v.cf > 0);
     const src = capaSrc(v); let im = d.querySelector('.capa');
     if (!src) { if (im && !im.classList.contains('rompe')) { if ((im.dataset.tipo === 'cadena' || (im.dataset.tipo === 'sello' && A.capas.sello_roto)) && A.capas) { im.src = im.dataset.tipo === 'sello' ? A.capas.sello_roto : A.capas.cadena_rota; im.classList.add('rompe'); setTimeout(() => im.remove(), 450); } else im.remove(); } return; }
     if (!im) { im = el('img', { class: 'capa', alt: '', draggable: 'false' }); d.append(im); }
-    im.dataset.tipo = v.cad ? 'cadena' : v.sel ? 'sello' : 'hielo'; if (!im.src.endsWith(src)) im.src = src;
+    im.dataset.tipo = v.cad ? 'cadena' : v.sel ? 'sello' : v.lz ? 'lazo' : v.eng ? 'engranaje' : v.cf ? 'campo' : 'hielo'; if (!im.src.endsWith(src)) im.src = src;
   }
   const imgPiedra = v => { if (v.arena) return (A.arena && A.arena[v.v >= 2 ? '2' : '1']) || (A.obstaculos.arenisca || A.piedra).entera; const o = A.obstaculos[(P && P.N.obstaculo) || 'piedra'] || A.piedra; return (v.max > 1 && v.v <= 1) ? o.agrietada : o.entera; };
   function pintarTablero() {
@@ -354,6 +435,7 @@
     if (ev.barajadoCoste) toast('Sin jugadas: se baraja (−1 movimiento). Con «Instinto» sería gratis');
     if (ev.arena) toast('La arena se extiende');
     if (ev.ancla) toast('¡Ancla! La marea se para 3 turnos');
+    if (ev.recarga && ev.recarga.length) toast(ev.recarga.length === 1 ? 'Un campo de fuerza se recarga' : ev.recarga.length + ' campos de fuerza se recargan');
   }
   function pintarHud() {
     $('#movs b').textContent = String(P.movimientos);
@@ -370,6 +452,7 @@
       $('#estrella-mov').title = movOk ? 'Estrella de movimientos: vas bien (3 o más)' : 'Estrella de movimientos apagada: quedan menos de 3 movimientos o 3 ayudas usadas';
       if (llegado && !P.objetivoAvisado) { P.objetivoAvisado = true; if (P.puntos > 0) { S.efecto('especial'); $('#estrella-obj').classList.add('brilla'); } }
     }
+    if (P.rapida && $('#rap-hud')) $('#rap-hud').replaceChildren(icoEstrellaR(), ' ' + ((RS && RS.estrellas) || 0));
     if ($('#ladrido-relleno')) { const L = J.LADRIDO_SONICO[nivelLS(P) - 1]; $('#ladrido-relleno').style.width = Math.min(100, P.ladridoCarga / L.cada * 100) + '%'; }
     for (const id of habs) { const n = P.cazadora ? (CZ.stock[id] || 0) : (perfil.potenciadores[id] || 0); $('#pot-num-' + id).textContent = String(n); $('#pot-' + id).classList.toggle('vacio', n <= 0); $('#pot-' + id).classList.toggle('elegido', potSel === id); }
     if (P.jefe) {
@@ -388,7 +471,13 @@
     S.efecto('clic');
     if (id === 'escudo') { if (P.cazadora) J.usarAyudaCazadora(CZ, P, 'escudo'); else { J.usarPotenciador(P, 'escudo'); J.gastarPotenciador(perfil, 'escudo'); guardar(); } pintarHud(); return toast('Escudo vikingo: 3 movimientos rompiendo también lo de alrededor'); }
     if (id === 'barajar') { if (P.cazadora) J.usarAyudaCazadora(CZ, P, 'barajar'); else { J.usarPotenciador(P, 'barajar'); J.gastarPotenciador(perfil, 'barajar'); guardar(); } pintarTablero(); pintarHud(); return toast('Cubos mezclados'); }
-    potSel = potSel === id ? null : id; pintarHud(); if (potSel) toast(({ martillo: 'Toca la casilla que quieres romper', bomba: 'Toca dónde poner la bomba', lanza: 'Toca la columna que quieres romper', hoguera: 'Toca el centro de la cruz de fuego', estampida: 'Toca el tablero: la estampida rompe las 2 filas de abajo', pintura: 'Toca el cubo que quieres pintar', rayo: 'Toca la columna donde empieza el rayo', catapulta: 'Toca el centro del 5×5', ola: 'Toca la columna central de la ola (rompe 3)', ariete: 'Toca la fila que quieres romper', flechas: 'Toca el tablero: caen flechas sobre 10 cubos al azar', samurai: 'Toca el centro del corte en cruz', kamikaze: 'Toca la fila de arriba de las 2 que rompe', canonazo: 'Toca el centro del 3×3', ancla: 'Toca la columna donde cae el ancla' })[id] || 'Toca el tablero');
+    if (id === 'herradura') {   // 0.3.0: Herradura de la suerte: se usa al momento (pone 2 reliquias al azar)
+      const ev = P.cazadora ? J.usarAyudaCazadora(CZ, P, 'herradura') : J.usarPotenciador(P, 'herradura'); if (!ev) { S.efecto('error'); return toast('No hay sitio para la herradura'); }
+      if (!P.cazadora) J.gastarPotenciador(perfil, 'herradura'); guardar(); S.efecto('especial'); pintarTablero(); pintarHud();
+      for (const q of (ev.puestos || [])) { const c = TB.celda(P.T, q.x, q.y), d = c && elems.get(c.id); if (d) d.classList.add('aparece'); }
+      return toast('¡Herradura de la suerte! ' + (ev.puestos || []).length + ' reliquias en el tablero');
+    }
+    potSel = potSel === id ? null : id; pintarHud(); if (potSel) toast(({ bisontes: 'Toca el centro de la estampida en X', vapor: 'Toca la casilla: el vapor sube por 3 columnas', cinta: 'Toca el tablero: la cinta rompe todo el borde', laser: 'Toca el centro del rayo láser (#)', teletransporte: 'Toca un cubo: se llevan todos los de su color',  martillo: 'Toca la casilla que quieres romper', bomba: 'Toca dónde poner la bomba', lanza: 'Toca la columna que quieres romper', hoguera: 'Toca el centro de la cruz de fuego', estampida: 'Toca el tablero: la estampida rompe las 2 filas de abajo', pintura: 'Toca el cubo que quieres pintar', rayo: 'Toca la columna donde empieza el rayo', catapulta: 'Toca el centro del 5×5', ola: 'Toca la columna central de la ola (rompe 3)', ariete: 'Toca la fila que quieres romper', flechas: 'Toca el tablero: caen flechas sobre 10 cubos al azar', samurai: 'Toca el centro del corte en cruz', kamikaze: 'Toca la fila de arriba de las 2 que rompe', canonazo: 'Toca el centro del 3×3', ancla: 'Toca la columna donde cae el ancla' })[id] || 'Toca el tablero');
   }
   const espera = ms => new Promise(ok => setTimeout(ok, PRUEBAS && Q.has('rapido') ? 0 : ms));
   async function tocarCelda(x, y) {
@@ -503,7 +592,7 @@
     if (P && P.estado === 'ganada' && enFinal && !capaAbierta) { saltarFinal = true; return; }
     const jugando = !!P && P.estado === 'jugando';
     abrirCapa(el('div', { class: 'pausa' }, el('h2', { text: jugando ? 'Pausa' : 'Menú' }),
-      el('div', { class: 'botones columna' }, jugando ? boton('Seguir', 'btn-seguir', cerrarCapa, 'principal') : null, P && P.cazadora ? null : boton('Reintentar', 'btn-reintentar-pausa', () => { if (P) ir('nivel', P.N); }), boton(P && P.cazadora ? 'Abandonar partida' : 'Salir al mapa', 'btn-salir', () => P && P.cazadora ? ir('cazadora') : ir('mapa', P ? P.N.mundo : null))),
+      el('div', { class: 'botones columna' }, jugando ? boton('Seguir', 'btn-seguir', cerrarCapa, 'principal') : null, P && (P.cazadora || P.rapida) ? null : boton('Reintentar', 'btn-reintentar-pausa', () => { if (P) ir('nivel', P.N); }), boton(P && P.cazadora ? 'Abandonar partida' : P && P.rapida ? 'Salir' : 'Salir al mapa', 'btn-salir', () => P && P.cazadora ? ir('cazadora') : P && P.rapida ? ir('inicio') : ir('mapa', P ? P.N.mundo : null))),
       el('div', { class: 'pausa-ajustes' }, filaAjuste('pausa-sonido', 'Efectos de sonido', 'sonido'), filaAjuste('pausa-musica', 'Música', 'musica'))));
   }
   function finPartida() {
@@ -513,7 +602,7 @@
   // 0.2: al ganar explotan los especiales que queden y cada movimiento sobrante es un cohete con puntos. Tocar la pantalla lo salta.
   let saltarFinal = false, enFinal = false;
   async function finalNivel() {
-    if (P.cazadora) { P.finHecho = true; return victoria(); }   // 0.2.8: en la Cazadora no hay bonus final: los movimientos sobrantes pasan al siguiente sin dar puntos
+    if (P.cazadora || P.rapida) { P.finHecho = true; return victoria(); }   // sin bonus final en la Cazadora ni en la rápida   // 0.2.8: en la Cazadora no hay bonus final: los movimientos sobrantes pasan al siguiente sin dar puntos
     bloqueado = true; saltarFinal = false; enFinal = true;
     if (!P.cazadora) J.marcarSuperado(perfil, P.N); guardar();   // el nivel queda superado aunque se salga durante el bonus
     const app = $('#app'), alTocar = () => { saltarFinal = true; };
@@ -534,14 +623,17 @@
   // Guarda la victoria una sola vez (también si se sale del nivel durante el bonus final)
   function aplicarVictoria() {
     if (P.resultado) return P.resultado;
+    if (P.rapida) { P.resultado = J.terminarMapaRapida(perfil, P, RS || (RS = { mapas: 0, estrellas: 0, ganados: 0 })); guardar(); return P.resultado; }
     if (P.cazadora) { if (!P.finHecho) J.terminarFinal(P); CZ.ultimo = J.ganarNivelCazadora(perfil, CZ, P); CZ.elegirExtraPendiente = CZ.ultimo.elegirExtra; P.resultado = CZ.ultimo; guardar(); return P.resultado; }
     if (!P.finHecho) J.terminarFinal(P);
     P.resultado = J.aplicarResultado(perfil, P.N, true, J.estrellas(P), P.puntos); guardar(); return P.resultado;
   }
   function victoria() {
     if (P.cazadora) { aplicarVictoria(); return victoriaCazadora(); }
+    if (P.rapida) return victoriaRapida();
     {
       const est = J.estrellas(P), r = aplicarVictoria(); S.efecto('victoria');
+      if (J.esFinalDelJuego(P.N) && !perfil.finalVisto) return pantallaFinal();   // 0.3.0: final del juego
       const sig = J.generarNivel(P.N.mundo, P.N.n + 1, P.N.modo);
       const sobranF = P.movFin != null ? P.movFin : 0, usos = P.usosAyuda || 0, llegaObj = P.puntos >= P.N.marca3;
       const nota = usos >= 3 ? 'Has usado ' + usos + ' ayudas: con 3 o más el nivel da solo 1 hueso.' : [sobranF >= 3 ? 'Movimientos: te sobraron ' + sobranF + ' (estrella conseguida).' : 'Movimientos: te sobraron ' + sobranF + '; guarda 3 o más para su estrella.', llegaObj ? 'Puntuación: ' + P.puntos + ' de ' + P.N.marca3 + ' (estrella conseguida).' : 'Puntuación: ' + P.puntos + ' de ' + P.N.marca3 + ' para su estrella.'].join(' ');
@@ -553,12 +645,13 @@
         el('p', { class: 'puntos-victoria', id: 'puntos-victoria' }, P.puntos + ' puntos'),
         el('p', { class: 'nota nota-estrellas', id: 'nota-estrellas', text: nota }),
         abreMundo ? el('p', { class: 'nota nuevo-mundo', id: 'nuevo-mundo', text: '¡Nuevo mundo abierto: ' + mundoDe(P.N.mundo + 1).nombre + '!' }) : null,
-        el('p', { class: 'premio' }, el('span', { class: 'ico-moneda' }), '+' + r.monedas + ' monedas'),
+        el('p', { class: 'premio' }, icoMoneda(), '+' + r.monedas + ' monedas'),
         el('div', { class: 'botones' }, boton('Mapa', 'btn-mapa', () => ir('mapa')), boton(sig ? 'Siguiente' : 'Mapamundi', 'btn-siguiente', () => sig ? ir('nivel', sig) : ir('mundos'), 'principal'))), () => ir('mapa'));
     }
   }
   function finDerrota() {
     if (P.cazadora) return derrotaCazadora();
+    if (P.rapida) return derrotaRapida();
     {
       J.aplicarResultado(perfil, P.N, false, 0); guardar(); S.efecto('derrota');
       const X = J.MOVS_EXTRA;
@@ -755,8 +848,17 @@
         el('div', { class: 'botones' }, boton('Guardar partida', 'btn-guardar-partida', guardarArchivo, 'secundario'), boton('Cargar partida', 'btn-cargar-partida', cargarArchivo, 'secundario'))),
       el('p', { class: 'nota', text: 'Vidas ilimitadas, sin anuncios y sin pagos. Tu partida se guarda sola en este dispositivo.' }),
       boton('Borrar progreso', 'btn-borrar', () => abrirCapa(el('div', {}, el('h2', { text: '¿Borrar todo el progreso?' }), el('p', { text: 'Se pierden huesos, monedas y habilidades.' }),
-        el('div', { class: 'botones' }, boton('Cancelar', 'btn-cancelar', cerrarCapa), boton('Borrar', 'btn-confirmar-borrar', () => { perfil = J.perfilNuevo(); guardar(); ir('inicio'); toast('Progreso borrado'); }, 'peligro')))), 'secundario')));
+        el('div', { class: 'botones' }, boton('Cancelar', 'btn-cancelar', cerrarCapa), boton('Borrar', 'btn-confirmar-borrar', () => { perfil = J.perfilNuevo(); guardar(); ir('inicio'); toast('Progreso borrado'); }, 'peligro')))), 'secundario'),
+      // 0.3.0 · norma de Jose (17/12/2026): la versión se ve en Ajustes junto a la firma del estudio. Sale de KK_VERSION (version.js, generado desde build.gradle)
+      el('p', { class: 'estudio firma-version', id: 'ajustes-firma', text: firmaVersion(), onclick: tocarVersion })));
   }
+  async function tocarVersion() {
+    if (!MP || !MP.toque()) return;
+    if (MP.activo()) { const real = await MP.desactivar(perfil); perfil = J.migrar(real); toast('Modo prueba desactivado: vuelve tu partida', 2200); }
+    else { perfil = J.migrar(await MP.activar(perfil, () => J.perfilPrueba())); toast('Modo prueba activado: todo desbloqueado en una partida aparte', 2400); }
+    await guardar(); S.configurar(perfil.ajustes); MP.montarEtiqueta(); ir('ajustes');
+  }
+  function firmaVersion() { const v = (g.KK_VERSION || {}).versionName; return 'KK Digital Studio' + (v ? ' · v' + v : ''); }
   // ---------- acerca de ----------
   let ACT = null;
   function acerca(m) {
@@ -789,6 +891,7 @@
   // ---------- arranque ----------
   (async () => {
     try { perfil = J.migrar(await DB.getMeta('perfil')); } catch (_) { perfil = J.perfilNuevo(); }
+    if (MP && await MP.iniciar()) MP.montarEtiqueta();
     S.configurar(perfil.ajustes);
     ACT = g.KKActualizador.crear({ db: DB, app: 'Peaky Blast', urlDefecto: Q.get('vj') || URL_VERSION, version: () => g.KK_VERSION });
     ir('inicio');
@@ -797,5 +900,5 @@
   // API para las pruebas automáticas (solo con ?pruebas=1)
   if (PRUEBAS) g.PB = { partida: () => P, perfil: () => perfil, ir, tocarCelda, guardar,
     mejorJugada() { let mejor = null, val = -1; for (let y = 0; y < P.T.h; y++) for (let x = 0; x < P.T.w; x++) { const c = TB.celda(P.T, x, y); if (!c || c.t === 'piedra') continue; const v = c.t === 'esp' ? 99 : TB.grupo(P.T, x, y).length; if (v >= TB.MIN_GRUPO && v > val) { val = v; mejor = [x, y]; } } return mejor; },
-    ponerMonedas(n) { perfil.monedas = n; return guardar(); }, preNivel, J, completar(m, hasta, est = 3) { for (let n = 1; n <= hasta; n++) { const k = J.claveNivel(m, n); perfil.niveles[k] = perfil.niveles[k] || { estrellas: est }; } J.revisarDesbloqueos(perfil); return guardar(); } };
+    modoPrueba: () => !!(MP && MP.activo()), real: () => DB.getMeta('kk-perfil-real'), ponerMonedas(n) { perfil.monedas = n; return guardar(); }, preNivel, J, sesionRapida: () => RS, pintar: () => { pintarTablero(); pintarHud(); }, empezarRapida, pantallaFinal, barraPot: () => barraPot, completar(m, hasta, est = 3) { for (let n = 1; n <= hasta; n++) { const k = J.claveNivel(m, n); perfil.niveles[k] = perfil.niveles[k] || { estrellas: est }; } J.revisarDesbloqueos(perfil); return guardar(); } };
 })(window);
