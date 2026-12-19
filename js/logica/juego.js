@@ -210,6 +210,7 @@
     for (const a of R.activados) d += a.combo ? 0 : (DANIO.especial[a.e] || 0);
     if (R.combo) d += DANIO.combo[R.combo] || 0;
     if (P && tiene(P, 'mordisco')) d *= 1.05;
+    if (P && P.bonosCasa && P.bonosCasa.danio > 0) d *= (1 + P.bonosCasa.danio);
     return Math.round(d);
   }
 
@@ -222,12 +223,13 @@
     const T = TB.crear({ ancho: N.ancho, alto: N.alto, colores: N.colores, azar: az, piedras: N.piedras, hielos: N.hielos, cadenas: N.cadenas, arena: N.arena, sellos: N.sellos, muros: N.muros, lazos: N.lazos, engranajes: N.engranajes, campos: N.campos });
     const P = { N, T, movimientos: N.movimientos, usados: 0, puntos: 0, puntosFinal: 0, movFin: null, ayudas: false, usosAyuda: 0, estado: 'jugando', jefe: N.jefe ? crearJefe(N.jefe) : null,
       objetivos: N.objetivos.map(o => ({ ...o, falta: o.cantidad || 0 })), arbol: (opc.arbol || []).slice(), arenaCont: 0, racha: 0, furia: false, segundaUsada: false, buenOjoUsado: false,
-      mejoras: { ...(opc.mejoras || {}) }, ladridoCarga: 0, mareaCont: 0, mareaParada: 0, mareaProx: null, mareaAviso: null };
+      mejoras: { ...(opc.mejoras || {}) }, bonosCasa: { ...(opc.bonosCasa || {}) }, ladridoCarga: 0, mareaCont: 0, mareaParada: 0, mareaProx: null, mareaAviso: null };
     // 0.2.9: azar propio para el Pelaje duro y la marea (no cambia el tablero que sale con la misma semilla)
     const sem = String(semilla !== undefined && semilla !== null ? semilla : N.semilla);
     P.azPelaje = AZ().crear(sem + '-pelaje'); P.azMarea = AZ().crear(sem + '-marea');
     if (N.marea) { P.mareaProx = elegirMarea(P); P.mareaAviso = N.marea.cada <= 1 ? P.mareaProx : null; }
     if (tiene(P, 'merienda')) P.movimientos++;
+    if (P.bonosCasa && P.bonosCasa.movs > 0 && !N.infinito) P.movimientos += P.bonosCasa.movs;
     // Reto con árbol: con las mejoras más fuertes (Merienda, Cola explosiva, Segunda oportunidad) los niveles normales piden un poco más (+5 % cada una)
     const fuertes = ['merienda', 'cola_explosiva', 'segunda_oportunidad'].filter(id => tiene(P, id)).length;
     if (fuertes && !P.jefe) for (const o of P.objetivos) if (o.tipo === 'color') { o.falta = Math.round(o.falta * (1 + 0.05 * fuertes)); o.cantidad = o.falta; }
@@ -272,7 +274,7 @@
   // Suma a objetivos, puntos y jefe un resultado que no es una jugada (Ladrido sónico)
   function anotarExtra(P, R, conDanio) {
     for (const o of P.objetivos) { if (o.tipo === 'color') o.falta = Math.max(0, o.falta - (R.porColor[o.color] || 0)); }
-    const pts = puntosDe(R); P.puntos += pts; let danio = 0;
+    const pts = puntosDe(R, P); P.puntos += pts; let danio = 0;
     if (P.jefe && P.infinito && conDanio) { danio = danioJefe({ debil: null }, R, P); }
     else if (P.jefe && conDanio) { danio = danioJefe(P.jefe, R, P); P.jefe.pv = Math.max(0, P.jefe.pv - danio); P.objetivos[0].falta = P.jefe.pv; }
     return { R, puntos: pts, danio };
@@ -291,7 +293,7 @@
     // Furia de Peaky: tras 3 combinaciones de reliquias seguidas, la siguiente hace el doble
     let doble = false;
     if (tiene(P, 'furia')) { if (R.combo) { if (P.furia) { doble = true; P.furia = false; P.racha = 0; } else if (++P.racha >= 3) P.furia = true; } else if (cuentaMov && !P.furia) P.racha = 0; ev.furia = doble; }
-    ev.puntos = puntosDe(R) * (doble ? 2 : 1); P.puntos += ev.puntos;
+    ev.puntos = puntosDe(R, P) * (doble ? 2 : 1); P.puntos += ev.puntos;
     if (P.jefe && P.infinito) {   // 0.3.2: Anubark tiene vida infinita; el daño se acumula como puntuación
       ev.danio = danioJefe({ debil: null }, R, P) * (doble ? 2 : 1);
     } else if (P.jefe) {
@@ -335,10 +337,12 @@
     }
     return ev;
   }
-  function puntosDe(R) {
+  const esComboOCascada = R => !!(R && (R.combo || (R.activados && R.activados.length > 0) || R.tamano >= 4 || R.tipo === 'combo' || R.tipo === 'especial' || R.tipo === 'disco'));
+  function puntosDe(R, P) {
     const mult = (R.tipo === 'grupo' || R.tipo === 'linea') ? multGrupo(R.tamano) : 1;
     let p = 0; for (const e of R.eliminados) if (e.t === 'cubo') p += PUNTOS.cubo * mult;
     p += R.piedrasRotas * PUNTOS.piedra + R.activados.filter(a => !a.combo).length * PUNTOS.especial + (R.combo ? DANIO.combo[R.combo] : 0);
+    if (P && P.bonosCasa && P.bonosCasa.puntos > 0 && esComboOCascada(R)) p *= (1 + P.bonosCasa.puntos);
     return Math.round(p);
   }
   // Deslizar: intercambio, línea de 3+ (explota el grupo entero), disco hacia un color o combinación de reliquias. Gasta 1 movimiento.
@@ -347,13 +351,13 @@
      pasoFinal(P) devuelve un evento por paso o null al acabar; terminarFinal(P) lo hace todo de golpe (para «saltar»). Suma también en P.puntosFinal. */
   function pasoFinal(P) {
     if (P.estado !== 'ganada' || P.finHecho) return null;
-    for (let y = 0; y < P.T.h; y++) for (let x = 0; x < P.T.w; x++) { const c = TB.celda(P.T, x, y); if (c && c.t === 'esp') { const R = TB.tocar(P.T, x, y); const pts = puntosDe(R); P.puntos += pts; P.puntosFinal += pts; return { R, puntos: pts, tipo: 'especial' }; } }
+    for (let y = 0; y < P.T.h; y++) for (let x = 0; x < P.T.w; x++) { const c = TB.celda(P.T, x, y); if (c && c.t === 'esp') { const R = TB.tocar(P.T, x, y); const pts = puntosDe(R, P); P.puntos += pts; P.puntosFinal += pts; return { R, puntos: pts, tipo: 'especial' }; } }
     if (P.movimientos > 0) {
       const cubos = []; P.T.celdas.forEach((v, k) => { if (TB.libre(v)) cubos.push(k); });
       if (cubos.length) {
         const k = cubos[Math.floor(P.T.az.siguiente() * cubos.length)], x = k % P.T.w, y = Math.floor(k / P.T.w);
         P.movimientos--; TB.ponerEspecial(P.T, x, y, P.movimientos % 2 ? 'cohete_h' : 'cohete_v');
-        const R = TB.tocar(P.T, x, y), pts = puntosDe(R) + PUNTOS.movSobrante; P.puntos += pts; P.puntosFinal += pts; return { R, puntos: pts, tipo: 'cohete', x, y };
+        const R = TB.tocar(P.T, x, y), pts = puntosDe(R, P) + PUNTOS.movSobrante; P.puntos += pts; P.puntosFinal += pts; return { R, puntos: pts, tipo: 'cohete', x, y };
       }
     }
     P.finHecho = true; return null;
@@ -469,6 +473,7 @@
     q.finalVisto = !!p.finalVisto;
     q.infinito = { record: 0, mejorTramo: 0, medalla: null, partidas: 0, ...((p.infinito && typeof p.infinito === 'object') ? p.infinito : {}) };   // 0.3.2: Jefe infinito
     q.casa = p.casa; casaDe(q);   // 0.3.2: Casa de Peaky (migración segura desde 0.3.1)
+    q.casaChuchesFrac = typeof p.casaChuchesFrac === 'number' && Number.isFinite(p.casaChuchesFrac) ? p.casaChuchesFrac : 0;
     revisarDesbloqueos(q); revisarStickers(q); return q;
   }
   const claveNivel = (m, n) => m + '-' + n;
@@ -500,10 +505,12 @@
     if (modo === 'dificil') raiz.dificil = nuevo; else { Object.assign(raiz, nuevo); delete raiz.pendiente; }
     const ar = perfil.arbol || (perfil.arbol = { aprendidas: [], gastado: 0, mimos: 0 }), sabe = id => ar.aprendidas.includes(id);
     const extra = sabe('hucha') ? Math.round(monedas * 0.1) : 0;   // Hucha: +10 %
-    perfil.monedas += monedas + extra;
+    const bonoMon = bonosCasa(perfil).monedas;
+    const extraCasa = bonoMon > 0 ? Math.round(monedas * bonoMon) : 0;
+    perfil.monedas += monedas + extra + extraCasa;
     let regalo = null;   // Mimos de Anabel: 1 ayuda global al azar cada 10 niveles superados (primera vez)
     if (primera && sabe('mimos')) { ar.mimos = (ar.mimos || 0) + 1; if (ar.mimos % 10 === 0) { regalo = COMUNES[Math.floor(Math.random() * COMUNES.length)]; perfil.potenciadores[regalo] = (perfil.potenciadores[regalo] || 0) + 1; } }
-    return { monedas: monedas + extra, hucha: extra, regalo, primera, nuevas: revisarDesbloqueos(perfil), stickers: revisarStickers(perfil) };
+    return { monedas: monedas + extra + extraCasa, hucha: extra, casaMonedas: extraCasa, regalo, primera, nuevas: revisarDesbloqueos(perfil), stickers: revisarStickers(perfil) };
   }
   // Marca el nivel como superado (1 estrella) sin dar monedas, por si se sale durante el bonus final; aplicarResultado lo completa después
   function marcarSuperado(perfil, N) {
@@ -540,7 +547,7 @@
   ];
   ARBOL.forEach(r => r.casillas.forEach((c, i) => { c.rama = r.id; c.pos = i; c.precio = PRECIOS_ARBOL[i]; }));
   const casillaArbol = id => { for (const r of ARBOL) for (const c of r.casillas) if (c.id === id) return c; return null; };
-  function huesosTotales(perfil) { let s = 0; for (const k of Object.keys(perfil.niveles)) { const r = perfil.niveles[k]; s += (r.estrellas || 0) + ((r.dificil && r.dificil.estrellas) || 0); } return s; }
+  function huesosTotales(perfil) { let s = 0; for (const k of Object.keys(perfil.niveles)) { const r = perfil.niveles[k]; s += (r.estrellas || 0) + ((r.dificil && r.dificil.estrellas) || 0); } const bono = bonosCasa(perfil).huesos; return bono > 0 ? Math.floor(s * (1 + bono) + 1e-9) : s; }
   const huesosSaldo = perfil => huesosTotales(perfil) - ((perfil.arbol && perfil.arbol.gastado) || 0);
   function estadoCasilla(perfil, id) {
     const c = casillaArbol(id); if (!c) return 'no';
@@ -601,17 +608,21 @@
   function crearCazadora(perfil, semilla) {
     const sel = (perfil.cazadora && perfil.cazadora.seleccion) || [];
     const C = { sel: sel.slice(), mundos: mundosCazadora(perfil), semilla: String(semilla != null ? semilla : Date.now()), nivel: 1, puntos: 0, chuches: 0, superados: 0,
-      stock: {}, seguida: false, terminada: false, arbol: arbolDe(perfil), mejoras: mejorasDe(perfil), sobran: 0 };
+      stock: {}, seguida: false, terminada: false, arbol: arbolDe(perfil), mejoras: mejorasDe(perfil), bonosCasa: bonosCasa(perfil), sobran: 0 };
     for (const id of sel) C.stock[id] = 1;
     C.N = nivelCazadora(C, 1); return C;
   }
   function crearPartidaCazadora(C, sobran = 0) {
-    const P = crearPartida(C.N, C.N.semilla, { arbol: C.arbol, mejoras: C.mejoras });
+    const P = crearPartida(C.N, C.N.semilla, { arbol: C.arbol, mejoras: C.mejoras, bonosCasa: C.bonosCasa || {} });
     if (P.jefe) { P.jefe.pv = P.jefe.pvMax = C.N.pv; P.objetivos[0].falta = C.N.pv; }
     P.movimientos += sobran; P.cazadora = C; return P;
   }
   function ganarNivelCazadora(perfil, C, P) {
-    const jefe = !!P.jefe, ch = jefe ? CAZ.chuchesJefe : CAZ.chuchesNivel;
+    const jefe = !!P.jefe, chBase = jefe ? CAZ.chuchesJefe : CAZ.chuchesNivel;
+    const bonoCh = bonosCasa(perfil).chuches;
+    let extraCh = 0;
+    if (bonoCh > 0) { const acc = (perfil.casaChuchesFrac || 0) + chBase * bonoCh; extraCh = Math.floor(acc + 1e-9); perfil.casaChuchesFrac = +(acc - extraCh).toFixed(4); }
+    const ch = chBase + extraCh;
     C.puntos += P.puntos; C.chuches += ch; C.superados = C.N.nivelCaz; C.sobran = P.movFin != null ? P.movFin : P.movimientos;
     perfil.chuches = (perfil.chuches || 0) + ch;
     const cz = perfil.cazadora || (perfil.cazadora = { seleccion: [], recordNivel: 0, recordPuntos: 0, stickers: [] });
@@ -654,7 +665,7 @@
     N.movBase = N.movimientos; N.monedas = RAPIDA.monedas; N.marca3 = Math.round(RAPIDA.marca * N.movBase / 10) * 10;   // 3.ª estrella: puntos del mapa (sin bonus final)
     return N;
   }
-  function crearPartidaRapida(perfil, k) { const N = nivelRapida(k); const P = crearPartida(N, N.semilla, { arbol: arbolDe(perfil), mejoras: mejorasDe(perfil) }); P.rapida = true; return P; }
+  function crearPartidaRapida(perfil, k) { const N = nivelRapida(k); const P = crearPartida(N, N.semilla, { arbol: arbolDe(perfil), mejoras: mejorasDe(perfil), bonosCasa: bonosCasa(perfil) }); P.rapida = true; return P; }
   // Empieza el mapa siguiente: el contador sube ya (cuenta los mapas jugados, ganes o pierdas)
   function empezarMapaRapida(perfil) { const R = rapidaDe(perfil); R.mapas = (R.mapas || 0) + 1; return crearPartidaRapida(perfil, R.mapas); }
   // Al acabar un mapa (S = sesión en curso: estrellas y mapas desde que se entró). Devuelve lo ganado
@@ -670,7 +681,7 @@
     const t = TANDAS().siguiente(R.tanda, { tamano: RAPIDA.tanda, especiales: RAPIDA.chuchesTanda, azar: P.azTanda || Math.random }); R.tanda = t.estado;
     let monedas = 0, chuche = 0;
     if (t.especial) { chuche = 1; perfil.chuches = (perfil.chuches || 0) + 1; }
-    else { monedas = RAPIDA.monedas + (tiene(P, 'hucha') ? Math.round(RAPIDA.monedas * 0.1) : 0); perfil.monedas += monedas; }
+    else { const bMon = bonosCasa(perfil).monedas; monedas = RAPIDA.monedas + (tiene(P, 'hucha') ? Math.round(RAPIDA.monedas * 0.1) : 0) + (bMon > 0 ? Math.round(RAPIDA.monedas * bMon) : 0); perfil.monedas += monedas; }
     return { gano: true, estrellas: est, monedas, chuche, record, racha: R.racha, mapa: P.N.mapa, posTanda: t.posicion };
   }
   /* ===== 0.3.0 · Final del juego: vencer a la Nave nodriza (mundo 10, nivel 50) =====
@@ -719,7 +730,7 @@
   }
   function crearPartidaInfinito(perfil, semilla) {
     const N = nivelInfinito();
-    const P = crearPartida(N, semilla !== undefined ? semilla : Date.now(), { arbol: arbolDe(perfil), mejoras: mejorasDe(perfil) });
+    const P = crearPartida(N, semilla !== undefined ? semilla : Date.now(), { arbol: arbolDe(perfil), mejoras: mejorasDe(perfil), bonosCasa: bonosCasa(perfil) });
     P.infinito = true; P.danioTotal = 0; P.tramo = 0; P.ataquesInf = 0; P.T.sinBarajar = true; P.movimientos = 999999;
     P.jefe = { id: 'anubark', nombre: INF.nombre, infinito: true, pv: Infinity, pvMax: Infinity, fase: 1, debil: null, ataqueCada: INF.ataqueCada, cuenta: INF.ataqueCada };
     P.azInf = AZ().crear(String(semilla !== undefined ? semilla : Date.now()) + '-infinito');
@@ -780,8 +791,38 @@
       { id: 'alfombra', nombre: 'Alfombra', pose: null },
       { id: 'cuadro',   nombre: 'Cuadro',   pose: null }
     ],
-    poses: ['quieta', 'durmiendo', 'comiendo', 'jugando']
+    poses: ['quieta', 'durmiendo', 'comiendo', 'jugando'],
+    bonos: {
+      cama:     { tipo: 'movs',    valores: { sencilla: 1,    chula: 2,    lujo: 3    }, corto: 'Movs',    desc: 'Movimientos extra al empezar cada nivel' },
+      comedero: { tipo: 'chuches', valores: { sencilla: 0.10, chula: 0.25, lujo: 0.50 }, corto: 'Chuches', desc: 'Más Peaky chuches en Cazadora' },
+      juguetes: { tipo: 'danio',   valores: { sencilla: 0.05, chula: 0.12, lujo: 0.20 }, corto: 'Daño',    desc: 'Más daño a jefes y Jefe infinito' },
+      sofa:     { tipo: 'monedas', valores: { sencilla: 0.10, chula: 0.20, lujo: 0.35 }, corto: 'Monedas', desc: 'Más monedas al ganar niveles' },
+      alfombra: { tipo: 'puntos',  valores: { sencilla: 0.08, chula: 0.15, lujo: 0.25 }, corto: 'Puntos',  desc: 'Más puntos en combos y cascadas' },
+      cuadro:   { tipo: 'huesos',  valores: { sencilla: 0.10, chula: 0.20, lujo: 0.35 }, corto: 'Huesos',  desc: 'Más huesos de recompensa' }
+    }
   };
+  function mejorCalidadCasa(perfil, huecoId) {
+    if (!perfil || !perfil.casa || !perfil.casa.comprados) return null;
+    const comp = perfil.casa.comprados[huecoId];
+    if (!Array.isArray(comp) || !comp.length) return null;
+    for (let i = CASA.calidades.length - 1; i >= 0; i--) if (comp.includes(CASA.calidades[i])) return CASA.calidades[i];
+    return null;
+  }
+  function etiquetaBonoCasa(huecoId, calidad) {
+    const b = CASA.bonos[huecoId]; if (!b || !calidad || b.valores[calidad] == null) return '';
+    const v = b.valores[calidad];
+    if (b.tipo === 'movs') return '+' + v + ' mov';
+    return '+' + Math.round(v * 100) + '% ' + b.corto.toLowerCase();
+  }
+  function bonosCasa(perfil) {
+    const out = { movs: 0, chuches: 0, danio: 0, monedas: 0, puntos: 0, huesos: 0 };
+    if (!perfil || !perfil.casa || !perfil.casa.comprados) return out;
+    for (const h of CASA.huecos) {
+      const best = mejorCalidadCasa(perfil, h.id), b = CASA.bonos[h.id];
+      if (best && b) out[b.tipo] = b.valores[best];
+    }
+    return out;
+  }
   const casaDesbloqueada = perfil => cazadoraDesbloqueada(perfil);
   function casaNueva() {
     const comprados = {}, equipados = {};
@@ -845,7 +886,7 @@
   }
   const esFinalDelJuego = N => !!N && !N.cazadora && !N.rapida && N.mundo === 10 && N.n === 50;
 
-  const API = { CASA, casaDesbloqueada, casaNueva, casaDe, posesDisponiblesCasa, comprarMueble, equiparMueble, siguientePoseCasa, INF, NOMBRE_ATAQUE_INF, infinitoDesbloqueado, infinitoDe, tramoInfinito, medallaInfinito, nivelInfinito, crearPartidaInfinito, ataqueInfinito, terminarInfinito, RAPIDA, rapidaNueva, rapidaDe, rapidaDesbloqueada, desbloquearRapida, nivelRapida, crearPartidaRapida, empezarMapaRapida, terminarMapaRapida, juegoTerminado, esFinalDelJuego, perfilPrueba, CAPAS, MEJORAS, PRECIOS_MEJORA, LADRIDO_SONICO, PELAJE_DURO, mejoraDe, nivelMejoraPerfil, precioMejora, estadoMejora, subirMejora, mejorasDe, hayMejoras, ataqueJefe, ATAQUES, MECANICAS, ARBOL, PRECIOS_ARBOL, REINICIO_ARBOL, casillaArbol, huesosTotales, huesosSaldo, estadoCasilla, aprender, reiniciarArbol, arbolDe, tiene, STICKERS, stickerGanado, revisarStickers, AYUDA, nivelGlobal, DIF, MODOS, EPOCAS, HABILIDADES, COMUNES, marcarSuperado, PUNTOS, puntosDe, deslizar, pasoFinal, terminarFinal, COLORES, ORDEN_COLORES, JEFES, MUNDOS, DANIO, POTENCIADORES, TIENDA, MOVS_EXTRA, multGrupo,
+  const API = { CASA, casaDesbloqueada, casaNueva, casaDe, posesDisponiblesCasa, comprarMueble, equiparMueble, siguientePoseCasa, mejorCalidadCasa, etiquetaBonoCasa, bonosCasa, esComboOCascada, INF, NOMBRE_ATAQUE_INF, infinitoDesbloqueado, infinitoDe, tramoInfinito, medallaInfinito, nivelInfinito, crearPartidaInfinito, ataqueInfinito, terminarInfinito, RAPIDA, rapidaNueva, rapidaDe, rapidaDesbloqueada, desbloquearRapida, nivelRapida, crearPartidaRapida, empezarMapaRapida, terminarMapaRapida, juegoTerminado, esFinalDelJuego, perfilPrueba, CAPAS, MEJORAS, PRECIOS_MEJORA, LADRIDO_SONICO, PELAJE_DURO, mejoraDe, nivelMejoraPerfil, precioMejora, estadoMejora, subirMejora, mejorasDe, hayMejoras, ataqueJefe, ATAQUES, MECANICAS, ARBOL, PRECIOS_ARBOL, REINICIO_ARBOL, casillaArbol, huesosTotales, huesosSaldo, estadoCasilla, aprender, reiniciarArbol, arbolDe, tiene, STICKERS, stickerGanado, revisarStickers, AYUDA, nivelGlobal, DIF, MODOS, EPOCAS, HABILIDADES, COMUNES, marcarSuperado, PUNTOS, puntosDe, deslizar, pasoFinal, terminarFinal, COLORES, ORDEN_COLORES, JEFES, MUNDOS, DANIO, POTENCIADORES, TIENDA, MOVS_EXTRA, multGrupo,
     CAZ, cazadoraDesbloqueada, ayudasCazadora, seleccionValida, guardarSeleccion, mundosCazadora, nivelCazadora, crearCazadora, crearPartidaCazadora, ganarNivelCazadora, darUsoExtra, siguienteNivelCazadora, puedeSeguirCazadora, seguirCazadora, usarAyudaCazadora, monedasBase, generarNivel, nivelesDe, crearJefe, danioJefe, crearPartida, tocar, usarPotenciador, sumarMovimientos, estrellas,
     perfilNuevo, validarPerfil, migrar, claveNivel, registro, estrellasNivel, superado, mundoDesbloqueado, mundoActual, nivelDesbloqueado, nivelActual,
     habilidadDesbloqueada, revisarDesbloqueos, habilidadesDe, aplicarResultado, comprar, gastarPotenciador, totalEstrellas };

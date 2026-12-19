@@ -169,12 +169,20 @@
     const ac = AC(), pos = ac.posiciones;
     const chuchesCab = el('div', { class: 'monedas casa-chuches', id: 'casa-chuches' }, icoChuche(true), el('span', { id: 'casa-chuches-num', text: String(perfil.chuches || 0) }));
     const cab = el('header', { class: 'cabecera panel' }, boton('‹', 'btn-volver', () => ir('inicio'), 'btn-redondo'), el('h1', { text: 'Casa de Peaky' }), chuchesCab);
+    const bonosBar = el('div', { class: 'casa-bonos', id: 'casa-bonos', 'aria-label': 'Bonos activos de la Casa de Peaky' });
     const lienzo = el('div', { class: 'casa-lienzo', id: 'casa-lienzo' });
     const tabs = el('div', { class: 'casa-tabs', id: 'casa-tabs' });
     const opciones = el('div', { class: 'casa-opciones', id: 'casa-opciones' });
     const pintar = () => {
       const C0 = J.casaDe(perfil);
       $('#casa-chuches-num').textContent = String(perfil.chuches || 0);
+      const chips = [];
+      for (const hh of J.CASA.huecos) {
+        const best = J.mejorCalidadCasa(perfil, hh.id);
+        if (best) chips.push(el('span', { class: 'casa-bono-chip', 'data-hueco': hh.id }, J.etiquetaBonoCasa(hh.id, best)));
+      }
+      if (chips.length) bonosBar.replaceChildren(...chips);
+      else bonosBar.replaceChildren(el('span', { class: 'casa-bono-vacio', text: 'Compra muebles para activar bonos permanentes' }));
       const capas = [el('img', { class: 'casa-fondo', src: ac.fondo, alt: 'Salón de Peaky', draggable: 'false' })];
       const ordenHuecos = Object.keys(pos.huecos).sort((a, b) => pos.huecos[a].capa - pos.huecos[b].capa);
       for (const hid of ordenHuecos) {
@@ -194,24 +202,28 @@
       tabs.replaceChildren(...J.CASA.huecos.map(H => el('button', { class: 'casa-tab' + (H.id === huecoCasaSel ? ' activo' : '') + (C0.equipados[H.id] ? ' con-mueble' : ''), id: 'casa-tab-' + H.id, onclick: () => { S.efecto('clic'); huecoCasaSel = H.id; pintar(); } }, H.nombre)));
 
       const H = J.CASA.huecos.find(x => x.id === huecoCasaSel) || J.CASA.huecos[0];
-      const comp = C0.comprados[H.id] || [], eq = C0.equipados[H.id];
+      const comp = C0.comprados[H.id] || [], eq = C0.equipados[H.id], mejor = J.mejorCalidadCasa(perfil, H.id);
       opciones.replaceChildren(...J.CASA.calidades.map(cal => {
         const ya = comp.includes(cal), puesta = eq === cal, pr = J.CASA.precios[cal], alcanza = (perfil.chuches || 0) >= pr;
         const accion = puesta ? 'Quitar' : ya ? 'Equipar' : 'Comprar';
-        return el('div', { class: 'casa-opcion panel' + (puesta ? ' equipada' : ya ? ' comprada' : '') + (!ya && !alcanza ? ' caro' : ''), id: 'casa-op-' + H.id + '-' + cal },
+        const bonoTxt = J.etiquetaBonoCasa(H.id, cal), esMejor = mejor === cal;
+        const ejecutar = () => {
+          if (puesta) { J.equiparMueble(perfil, H.id, null); S.efecto('clic'); guardar(); pintar(); return; }
+          if (ya) { J.equiparMueble(perfil, H.id, cal); S.efecto('ok'); guardar(); pintar(); return; }
+          const res = J.comprarMueble(perfil, H.id, cal);
+          if (!res.ok) { S.efecto('error'); return toast('Necesitas ' + pr + ' Peaky chuches'); }
+          S.efecto('victoria'); guardar(); pintar(); toast(H.nombre + ' (' + J.CASA.nombresCalidad[cal] + ') · ' + bonoTxt, 1700);
+        };
+        const btn = el('button', { class: 'btn ' + (puesta ? 'secundario' : ya ? 'principal' : alcanza ? 'principal' : 'secundario'), id: 'btn-casa-' + H.id + '-' + cal, onclick: e => { e.stopPropagation(); S.efecto('clic'); ejecutar(); } }, accion);
+        return el('div', { class: 'casa-opcion panel' + (puesta ? ' equipada' : ya ? ' comprada' : '') + (!ya && !alcanza ? ' caro' : ''), id: 'casa-op-' + H.id + '-' + cal, role: 'button', tabindex: '0', onclick: () => { S.efecto('clic'); ejecutar(); } },
           el('img', { class: 'casa-mini', src: ac.objetos[H.id][cal], alt: J.CASA.nombresCalidad[cal], draggable: 'false' }),
           el('b', { class: 'casa-op-nombre', text: J.CASA.nombresCalidad[cal] }),
+          el('span', { class: 'casa-op-bono' + (esMejor ? ' activo' : ''), text: bonoTxt }),
           ya ? el('span', { class: 'casa-op-estado', text: puesta ? 'Puesto' : 'Comprado' }) : el('span', { class: 'casa-op-precio' }, icoChuche(true), String(pr)),
-          boton(accion, 'btn-casa-' + H.id + '-' + cal, () => {
-            if (puesta) { J.equiparMueble(perfil, H.id, null); S.efecto('clic'); guardar(); pintar(); return; }
-            if (ya) { J.equiparMueble(perfil, H.id, cal); S.efecto('ok'); guardar(); pintar(); return; }
-            const res = J.comprarMueble(perfil, H.id, cal);
-            if (!res.ok) { S.efecto('error'); return toast('Necesitas ' + pr + ' Peaky chuches'); }
-            S.efecto('victoria'); guardar(); pintar(); toast(H.nombre + ' (' + J.CASA.nombresCalidad[cal] + ') comprado', 1500);
-          }, puesta ? 'secundario' : ya ? 'principal' : alcanza ? 'principal' : 'secundario'));
+          btn);
       }));
     };
-    m.append(cab, el('div', { class: 'casa-escena', id: 'casa-escena' }, lienzo), el('div', { class: 'casa-panel panel', id: 'casa-panel' }, tabs, opciones));
+    m.append(cab, bonosBar, el('div', { class: 'casa-escena', id: 'casa-escena' }, lienzo), el('div', { class: 'casa-panel panel', id: 'casa-panel' }, tabs, opciones));
     pintar();
   }
   // ---------- 0.3.0 · Final del juego (al vencer a la Nave nodriza por primera vez) ----------
@@ -418,7 +430,7 @@
     else if (enRap) { P = J.empezarMapaRapida(perfil); N = P.N; guardar(); }   // el contador «Mapa N» sube al empezar (cuenta aunque pierdas)
     else if (N && N.cazSiguiente) { P = J.siguienteNivelCazadora(CZ); N = P.N; }
     else if (enCaz) P = J.crearPartidaCazadora(CZ, 0);
-    else P = J.crearPartida(N, PRUEBAS && Q.get('semilla') ? Q.get('semilla') : (PRUEBAS ? N.semilla : Date.now()), { arbol: J.arbolDe(perfil), mejoras: J.mejorasDe(perfil) });
+    else P = J.crearPartida(N, PRUEBAS && Q.get('semilla') ? Q.get('semilla') : (PRUEBAS ? N.semilla : Date.now()), { arbol: J.arbolDe(perfil), mejoras: J.mejorasDe(perfil), bonosCasa: J.bonosCasa(perfil) });
     bloqueado = false; potSel = null; elems = new Map();
     const arriba = el('section', { class: 'zona-monster panel' + (P.jefe ? ' con-jefe' : '') });
     const movs = el('div', { class: 'marcadores' }, enInf ? el('div', { class: 'movs', id: 'movs' }, el('small', { text: 'Tramo' }), el('b', { id: 'inf-tramo', text: '1' })) : el('div', { class: 'movs', id: 'movs' }, el('small', { text: 'Movimientos' }), el('b', { text: String(P.movimientos) })),

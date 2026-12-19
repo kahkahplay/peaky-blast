@@ -1,10 +1,9 @@
 /* kk-comun · KKPwa: lado de la página de una PWA (versión web de una app Capacitor). Solo actúa fuera del APK.
    - Marca window.KK_PWA = true (la app puede ocultar el aviso «Actualizar» del APK) y clases kk-pwa / kk-standalone / kk-ios en <html>.
    - Pide almacenamiento persistente (que el navegador no borre la partida de IndexedDB).
-   - Registra el service worker (sw.js, rutas relativas: sirve en cualquier subcarpeta, p. ej. GitHub Pages) y avisa
-     «Hay una versión nueva» con botón Recargar cuando llega otra versión (mensaje SALTAR_ESPERA al SW en espera).
-   Opciones por atributos del <script>: data-nombre="Mi app", data-sw="sw.js". Estado en window.__kkPwa.
-   Origen: Civili'k 0.10 (pwa.js) generalizado en Monster vs Aliens 0.5.1. */
+   - Registra el service worker (sw.js, rutas relativas: sirve en cualquier subcarpeta, p. ej. GitHub Pages) y recarga de forma controlada
+     cuando llega una versión nueva (sin bucles en iOS).
+   Opciones por atributos del <script>: data-nombre="Mi app", data-sw="sw.js". Estado en window.__kkPwa. */
 (function (g) {
   'use strict';
   const doc = g.document, yo = doc && doc.currentScript;
@@ -20,6 +19,16 @@
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then(v => { estado.persistente = v; }).catch(() => { }); } catch (_) { }
   if (!('serviceWorker' in navigator) || !g.isSecureContext || !/^https?:$/.test(location.protocol)) { estado.sw = 'sin soporte'; return; }
   let recargando = false;
+  const teniaControlador = !!navigator.serviceWorker.controller;
+  const CLAVE_RECARGA = 'kk_pwa_recarga_ts';
+  function puedeRecargar() {
+    try {
+      const ant = Number(sessionStorage.getItem(CLAVE_RECARGA) || 0);
+      if (Date.now() - ant < 10000) return false;
+      sessionStorage.setItem(CLAVE_RECARGA, String(Date.now()));
+    } catch (_) { }
+    return true;
+  }
   function aviso(reg) {
     if (doc.getElementById('aviso-pwa')) return;
     const caja = doc.createElement('div'); caja.id = 'aviso-pwa'; caja.className = 'aviso-pwa'; caja.setAttribute('role', 'status');
@@ -34,18 +43,31 @@
     caja.append(t, b); doc.body.appendChild(caja); estado.aviso = true;
   }
   function vigilar(reg) {
-    if (reg.waiting && navigator.serviceWorker.controller) aviso(reg);
+    if (reg.waiting && navigator.serviceWorker.controller) { reg.waiting.postMessage({ tipo: 'SALTAR_ESPERA' }); aviso(reg); }
     reg.addEventListener('updatefound', () => {
       const w = reg.installing; if (!w) return;
-      w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) aviso(reg); });
+      w.addEventListener('statechange', () => {
+        if (w.state === 'installed' && navigator.serviceWorker.controller) {
+          w.postMessage({ tipo: 'SALTAR_ESPERA' });
+          aviso(reg);
+        }
+      });
     });
   }
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (recargando || !estado.aviso) return; recargando = true; location.reload(); });
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (recargando) return;
+    if (!teniaControlador && !estado.aviso) return;
+    if (!puedeRecargar()) return;
+    recargando = true;
+    location.reload();
+  });
   navigator.serviceWorker.addEventListener('message', ev => { const d = ev.data || {}; if (d.tipo === 'PROGRESO') estado.progreso = d; });
   const registrar = () => navigator.serviceWorker.register(swUrl, { scope: './', updateViaCache: 'none' }).then(reg => {
     estado.sw = 'registrado'; vigilar(reg);
+    reg.update().catch(() => { });
     navigator.serviceWorker.ready.then(() => { estado.sw = 'activo'; });
     doc.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'visible') reg.update().catch(() => { }); });
+    g.addEventListener('pageshow', ev => { if (ev.persisted) reg.update().catch(() => { }); });
     setInterval(() => reg.update().catch(() => { }), 3600e3);
     g.__kkPwaReg = reg;
   }).catch(e => { estado.sw = 'error: ' + ((e && e.message) || e); });
